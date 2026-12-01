@@ -396,7 +396,7 @@
     const open=STINTS.filter(s=>s.team_id===tid&&!s.end_date);
     const eff=(()=>{ const d=new Date(TODAY+'T12:00:00'); d.setDate(d.getDate()+1); return d.toISOString().slice(0,10); })();
     return {active:open.filter(s=>!onIR(s.id,eff)).length, ir:open.filter(s=>!!curIR(s.id)).length,
-      pg:open.filter(isPG).length, used:STINTS.filter(s=>s.team_id===tid&&s.how==='pickup').length};
+      pg:open.filter(s=>isPG(s)&&!onIR(s.id,eff)).length, /* IR doesn't count toward the PG limit (owner, Dec 1 2026) */ used:STINTS.filter(s=>s.team_id===tid&&s.how==='pickup').length};
   }
   function manageBar(t){
     const c=counts(t.id);
@@ -663,7 +663,7 @@
     shell('rules',`<div class="card" style="font-size:13.5px;line-height:1.65">
       <p><b>Teams.</b> 12 teams, two divisions of 6. Drafted in person: $200, 12 players, Big Ten / SEC / ACC / Big 12 / Big East only.</p>
       <p><b>Scoring.</b> Total points, rebounds and assists, counting only each school's 22 counted games (18 conference + 4 non-conference, the league schedule). Standings are roto: in each category the best team in the division gets 6 points, the worst 1; ties share.</p>
-      <p><b>Roster.</b> ${SET.roster} active players, up to ${SET.max_ir} on IR (IR players don't score and don't use an active spot), at most ${SET.max_pg} point guards from the league PG list, IR included.</p>
+      <p><b>Roster.</b> ${SET.roster} active players, up to ${SET.max_ir} on IR (IR players don't score and don't use an active spot), at most ${SET.max_pg} point guards from the league PG list. A point guard on IR doesn't count, but he counts again when he comes off IR, so a team has to be back under the limit before he's activated.</p>
       <p><b>Moves.</b> ${SET.pickups} pickups per team for the season; drops are free. Every move is a request: pickups, drops and IR go to the commissioner; a trade goes to the other team, then the commissioner (it can include a pickup and drops). Approved moves take effect the next day (ET). A player's stats stay with the team that had him when he scored them.</p>
       <p><b>Playoffs.</b> Top 3 in each division. The #1 seed gets a bye; #2 plays #3; the winner plays #1; the two division champions meet in the final.</p>
       <p><b>Updates.</b> Box scores load three times a day (about 10:30 pm, 1:15 am and noon ET), so standings move the night games end. Regular season ends ${md(SET.reg_end)}.</p></div>`);
