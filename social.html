@@ -23,6 +23,7 @@
   <script src="tdc-histguard.js?v=2"></script>
   <script src="tdc-proj.js?v=fast1"></script>
   <script src="social-posts.js?v=20"></script>
+  <script src="social-anim.js?v=2"></script>
   <script src="bigboard-engine.js?v=32"></script>
   <style>
     :root{--bg:#FAF9F6;--bg2:#F1EFEA;--bg3:#E6E3DB;--border:#DEDACF;--border2:#C6C0B2;--text:#1A1814;--text2:#4A463C;--text3:#8A867A;--accent:#A8843C;--accent-soft:rgba(168,132,60,.13);--green:#1a8c3a;--red:#cc2200;}
@@ -118,8 +119,8 @@
       #app[data-m="prev"] .libp, #app[data-m="prev"] .insp{display:none;}
       .stage{height:auto;padding:10px;min-height:0;} .stage canvas{max-height:70vh;}
       .bar .nm{max-width:100%;flex-basis:100%;}
-      .mbar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--border);}
-      .mbar .b{padding:10px 4px;}
+      .mbar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;position:fixed;left:0;right:0;bottom:0;z-index:50;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--border);}
+      .mbar .b{padding:10px 2px;font-size:11px;letter-spacing:.02em;}
       .mbar .b.on{border-color:var(--accent);background:var(--accent-soft);}
     }
     @media(max-width:640px){
@@ -168,6 +169,8 @@
         </select>
         <select id="theme" title="Look"><option value="light">Light</option><option value="dark">Dark</option></select>
         <button class="b" id="shareBtn">Share</button>
+        <button class="b" id="playBtn" title="Preview the animated version">&#9654; Play</button>
+        <button class="b" id="vidBtn" title="Record the animated version as a video">Video</button>
         <button class="b primary" id="dlBtn">Download PNG</button>
       </div>
       <div class="stage" id="stage"><canvas id="cv" width="1080" height="1350"></canvas></div>
@@ -189,11 +192,13 @@
           <label class="f" for="caption">Caption</label>
           <textarea id="caption"></textarea>
           <div class="btns"><button class="b sm" id="copyBtn">Copy caption</button></div>
+          <label class="f" for="vidLen">Video length <span style="color:var(--text3);font-weight:500">rows build in, numbers count up, then it holds</span></label>
+          <select id="vidLen"><option value="5">5 seconds</option><option value="7">7 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select>
         </div></details>
       </div>
     </aside>
   </div>
-  <div class="mbar"><button class="b" id="mLib">Graphics</button><button class="b" id="mEdit">Edit</button><button class="b on" id="mPrev">Preview</button><button class="b primary" id="mSave">Save</button></div>
+  <div class="mbar"><button class="b" id="mLib">Graphics</button><button class="b" id="mEdit">Edit</button><button class="b on" id="mPrev">Preview</button><button class="b" id="mVid">Video</button><button class="b primary" id="mSave">Save</button></div>
 </div>
 
 <datalist id="tmList"></datalist>
@@ -2866,19 +2871,21 @@
   var busy=0, pend=false, deb;
   function later(){ clearTimeout(deb); deb=setTimeout(render,220); }
   // draw one page off-screen; returns the finished canvas + caption (render shows it, export saves every page)
-  async function frame(pg){
+  async function frame(pg,rec){
     P=THEMES[S.theme]||THEMES.light;
     var sz=SIZES[S.size]||SIZES.igp, W=sz[0], H=sz[1];
     var off=document.createElement('canvas'); off.width=W; off.height=H; ctx=off.getContext('2d');
+    var R=rec&&window.TDC_ANIM?TDC_ANIM.record(ctx):null; if(R) ctx=R.ctx;   // video: every canvas call is also written down
     var u=Math.min(W,H)/1080, pad=Math.round(56*u);
     await Promise.all(['800 40px "Playfair Display"','800 40px "Barlow Condensed"','900 40px Barlow','800 40px Barlow','700 40px Barlow','600 40px Barlow','500 40px Barlow','900 20px Inter','800 20px Inter','700 20px Inter','600 20px Inter','500 20px Inter'].map(function(f){ return document.fonts.load(f).catch(function(){}); }));
     LK=doc(); BRANDED=false; var t=T[S.tpl];
     PGN=t.pages?Math.max(1,+t.pages(doc(),W,H,u,pad)||1):1; PG=Math.max(0,Math.min(+pg||0,PGN-1));
     var cap=await t.draw(doc(),W,H,u,pad);
     if(S.brandLogo!==false&&!t.ownBrand&&!BRANDED) brandMark(W-pad*.45-brandSize(u),pad*.45,brandSize(u));   // top right, as on the sheet titles
-    return { c:off, cap:cap, pg:PG, n:PGN };
+    return { c:off, cap:cap, pg:PG, n:PGN, ops:R&&R.ops, W:W, H:H };
   }
   async function render(){
+    if(window.TDC_ANIM) TDC_ANIM.stop();
     if(busy){ pend=true; return; } busy=1;
     try{
       // drawn off-screen and swapped in, so a half-loaded graphic never shows (or exports)
@@ -2968,6 +2975,33 @@
   $('dlBtn').onclick=async function(){ try{ await downloadAll(); }catch(e){ status('Export failed: '+e.message,true); } };
   $('shareBtn').onclick=async function(){ try{ if(!await shareFiles($('caption').value)) status('Sharing files isn’t supported in this browser. Use Download.',true);
     }catch(e){ if(e.name!=='AbortError') status('Share failed: '+e.message,true); } };
+  // ── video (Dec 11 2026): the same graphic, animated — rows build top to bottom, bars wipe in, numbers count up ──
+  S.vidLen=S.vidLen||7; $('vidLen').value=String(S.vidLen); $('vidLen').onchange=function(){ S.vidLen=+this.value; save(); };
+  async function animPlan(){ var f=await frame(S.page||0,true); return TDC_ANIM.plan(f.ops,f.W,f.H); }
+  function vname(ext){ return 'tdc-'+S.tpl+'-'+S.size+'-'+new Date().toISOString().slice(0,10)+(PGN>1?'-p'+((S.page||0)+1):'')+'.'+ext; }
+  var vidOn=false;
+  async function animate(rec){
+    if(TDC_ANIM.busy()){ TDC_ANIM.stop(); return; }
+    if(vidOn) return; vidOn=true; var pb=$('playBtn'), vb=$('vidBtn'), mv=$('mVid');
+    try{
+      status(rec?'Recording video…':'');
+      var pl=await animPlan(), btn=rec?vb:pb, lab=btn.innerHTML; btn.innerHTML='&#9632; Stop';
+      if(rec&&mv) mv.textContent='Stop';
+      var out=await TDC_ANIM.play(cv,pl,{ rec:rec, seconds:rec?S.vidLen:Math.max(4,pl.end+1.8),
+        onTime:rec?function(t,T){ status('Recording video… '+Math.min(100,Math.round(t/T*100))+'%'); }:null });
+      btn.innerHTML=lab; if(mv) mv.textContent='Video';
+      if(!out){ status(''); return; }
+      var file=new File([out.blob],vname(out.ext),{ type:out.type });
+      status('Video ready ('+(out.blob.size/1048576).toFixed(1)+' MB, '+out.ext.toUpperCase()+').');
+      var phone=window.innerWidth<=980;
+      if(phone&&navigator.canShare&&navigator.canShare({ files:[file] })){ try{ await navigator.share({ files:[file] }); return; }catch(e){ if(e.name==='AbortError') return; } }
+      var a=document.createElement('a'); a.href=URL.createObjectURL(file); a.download=file.name; a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); },6000);
+    }catch(e){ console.error(e); status(e.message||'Couldn’t make the video.',true); pb.innerHTML='&#9654; Play'; vb.innerHTML='Video'; if(mv) mv.textContent='Video'; }
+    finally{ vidOn=false; }
+  }
+  $('playBtn').onclick=function(){ animate(false); };
+  $('vidBtn').onclick=function(){ animate(true); };
+  $('mVid').onclick=function(){ mode('prev'); animate(true); };
   $('copyBtn').onclick=async function(){ try{ await navigator.clipboard.writeText($('caption').value); }catch(e){ $('caption').select(); document.execCommand('copy'); } status('Caption copied.'); };
 
   // ── boot ──
