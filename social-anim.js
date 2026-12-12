@@ -74,9 +74,14 @@
         if(bw*bh >= W*H*.4){ it.t0 = 0; it.d = 0; }   // backgrounds, full-frame washes: there from the first frame
         else {
           it.t0 = lead + spread*Math.max(0, Math.min(1, cy/H)) + .14*Math.max(0, Math.min(1, cx/W)); it.d = dur;
+          // a template's bands (e.g. the Top 10 countdown): rows come in at their own times, left to right; badges pop
+          var bd = null; (o.bands || []).forEach(function(b){ if(!bd && cy >= b.y0 && cy < b.y1) bd = b; });
+          if(bd){ it.t0 = bd.t0 + (bd.dx || .3)*Math.max(0, Math.min(1, cx/W)); it.d = bd.d || dur;
+            if(bd.popX != null && cx >= bd.popX){ it.pop = 1; it.cx = cx; it.cy = cy; it.t0 = bd.t0 + (bd.dx || .3) + .1; it.d = .45; } }
+          else if(o.bands && o.bands.length){ it.t0 = lead + .6*Math.max(0, Math.min(1, cy/H)); }   // header/footer: early
           if(kind === 'rect' && k === 'fillRect' && bw >= bh*3 && bw > 24) it.grow = 1;   // bars + row bands wipe in
           if(kind === 'text'){ var f = numOf(a[0]); if(f) it.num = f; }
-          if(kind !== 'path') it.rise = Math.min(22, Math.max(8, bh*.35));
+          if(kind !== 'path' && !it.pop) it.rise = Math.min(22, Math.max(8, bh*.35));
           last = Math.max(last, it.t0 + it.d);
         }
         items[i] = it;
@@ -107,6 +112,8 @@
       var e = ease(p), ga = x.globalAlpha;
       x.save(); x.globalAlpha = ga*Math.min(1, p*1.6);
       if(it.rise) x.translate(0, (1 - e)*it.rise);
+      if(it.pop){ var q = Math.min(1, p), c1 = 1.9, sc = 1 + (c1 + 1)*Math.pow(q - 1, 3) + c1*Math.pow(q - 1, 2); x.globalAlpha = ga*Math.min(1, p*3);
+        x.translate(it.cx, it.cy); x.scale(Math.max(.01, sc), Math.max(.01, sc)); x.translate(-it.cx, -it.cy); }
       try{
         if(it.grow){ x.fillRect(a[0], a[1], a[2]*e, a[3]); }
         else if(it.num){ var b = a.slice(); b[0] = fmtNum(it.num.v*e, it.num); x[k].apply(x, b); }

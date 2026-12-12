@@ -23,7 +23,7 @@
   <script src="tdc-histguard.js?v=2"></script>
   <script src="tdc-proj.js?v=fast1"></script>
   <script src="social-posts.js?v=20"></script>
-  <script src="social-anim.js?v=4"></script>
+  <script src="social-anim.js?v=5"></script>
   <script src="bigboard-engine.js?v=32"></script>
   <style>
     :root{--bg:#FAF9F6;--bg2:#F1EFEA;--bg3:#E6E3DB;--border:#DEDACF;--border2:#C6C0B2;--text:#1A1814;--text2:#4A463C;--text3:#8A867A;--accent:#A8843C;--accent-soft:rgba(168,132,60,.13);--green:#1a8c3a;--red:#cc2200;}
@@ -767,6 +767,76 @@
       c.textBaseline='middle'; c.textAlign='left'; c.font=font(800,f1,'cond'); c.fillStyle=P.acc; c.fillText(big,bx+20*u,by+bh/2+2*u);
       c.fillStyle=P.bg; c.font=font(800,24*u,'cond'); c.fillText(l1,bx+wn+38*u,by+bh/2-12*u); c.globalAlpha=out*ch*.8; c.font=font(700,f2); c.fillText(l2,bx+wn+38*u,by+bh/2+16*u); c.restore();
     } }]; }
+
+  // ── Top 10 countdown (Dec 12 2026, owner sent another outlet's "Top 10" graphic as the idea — our own look, our own data) ──
+  // rank tile · team-colour logo tile · name bar with PWR · movement badge (▲N / ▼N / NEW, vs the snapshot ~N days back),
+  // then a short "Knocking on the door" section. The VIDEO counts down: the extras, then 10 → 1 one row at a time, each
+  // row building left to right with its badge popping in last, then a shine across No. 1.
+  async function rankSnapsBack(days){ var h=await json('scripts/data/rank_history_2027.json'), D2=h&&h.days||{}, ks=Object.keys(D2).sort(); if(!ks.length) return { day:'', rk:{} };
+    var t=new Date(ks[ks.length-1]+'T12:00:00Z'); t.setUTCDate(t.getUTCDate()-(+days||7)); var want=t.toISOString().slice(0,10), pick=ks[0];
+    ks.forEach(function(k){ if(k<=want) pick=k; }); var rk={}; Object.keys(D2[pick]).forEach(function(f){ rk[f]=D2[pick][f][0]; }); return { day:pick, rk:rk }; }
+  T.top10={
+    defaults:function(){ return { n:10, extra:3, days:7, conf:'', eyebrow:'The Depth Chart Power Rankings', title:'Top 10', subtitle:'', section:'Knocking on the door', rows:[] }; },
+    load:async function(d){ var n=Math.max(3,Math.min(15,+d.n||10)), ex=Math.max(0,Math.min(5,+d.extra||0)), conf=d.conf;
+      var rs=(await ratings()).filter(function(t){ return !conf||confName(t.conf)===conf; }).slice(0,n+ex), prev=await rankSnapsBack(d.days), cr={};
+      // a conference board compares conference rank to conference rank
+      if(conf){ var all=Object.keys(prev.rk).filter(function(f){ return rs.some(function(t){ return t.full===f; })||(D.ratings||[]).some(function(t){ return t.full===f&&confName(t.conf)===conf; }); }).sort(function(a,b){ return prev.rk[a]-prev.rk[b]; }); all.forEach(function(f,i){ cr[f]=i+1; }); }
+      d.rows=rs.map(function(t,i){ var was=conf?cr[t.full]:prev.rk[t.full], cut=i<n?n:n+ex, mv=was==null||was>cut?'NEW':was===i+1?'':(was>i+1?'+':'-')+Math.abs(was-(i+1));
+        return { name:school(t.full||t.team), team:t.team, val:mv, val2:(t.rating>=0?'+':'')+(+t.rating).toFixed(1) }; });
+      d.subtitle=SEASON+(prev.day?' · movement since '+new Date(prev.day+'T12:00:00Z').toLocaleDateString('en-US',{ month:'short', day:'numeric', timeZone:'UTC' }):'');
+      d.title=conf?conf+' Top '+n:'Top '+n; },
+    editor:function(d){
+      return '<h3>Data</h3><div class="two"><div><label class="f">Ranked teams</label><input data-k="n" type="number" min="3" max="15" value="'+d.n+'"></div>'+
+        '<div><label class="f">Extra teams below</label><input data-k="extra" type="number" min="0" max="5" value="'+d.extra+'"></div></div>'+
+        '<div class="two"><div><label class="f">Movement since (days)</label><input data-k="days" type="number" min="1" max="60" value="'+d.days+'"></div>'+
+        '<div><label class="f">Conference</label><select data-k="conf"><option value="">All of D-I</option>'+CONFS.map(function(c){ return '<option'+(d.conf===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+'</select></div></div>'+
+        '<div class="btns"><button class="b sm primary" data-act="load">Load / refresh data</button></div>'+
+        '<label class="f">Section below the list</label><input data-k="section" value="'+esc(d.section||'')+'">'+
+        '<label class="f">Small line above the title</label><input data-k="eyebrow" value="'+esc(d.eyebrow||'')+'">'+
+        textEditor(d)+'<h3>Rows ('+d.rows.length+')</h3><div class="hint">Value = movement (+4, -2, NEW or blank) · Value 2 = number on the right (PWR).</div>'+rowsEditor(d.rows,'rows',true,true);
+    },
+    draw:async function(d,W,H,u,pad){
+      bg(W,H); var rows=d.rows||[], n=Math.min(rows.length,Math.max(1,+d.n||10)), top=rows.slice(0,n), ext=rows.slice(n);
+      // tiles are dark team colours, so use ESPN's dark-background logo variant (navy Duke / Utah State vanished otherwise)
+      var LG={}; await Promise.all(rows.map(function(r){ var u0=logoUrl(r.team); return img(u0&&u0.replace('/500/','/500-dark/')).then(function(im){ return im||img(u0); }).then(function(im){ LG[r.team]=im; }); }));
+      // header: eyebrow, giant title, sub line
+      var y=pad*.9; BRANDED=true; brandMark(W-pad-brandSize(u),y-6*u,brandSize(u));
+      txt(String(d.eyebrow||'').toUpperCase(),pad,y+10*u,{ w:800,px:17*u,serif:'barlow',c:P.acc,ls:3*u });
+      var tfs=Math.min(168*u,(W-pad*2-brandSize(u)-20*u)/Math.max(3,String(d.title||'').length*.5));
+      txt(String(d.title||'').toUpperCase(),pad-4*u,y+34*u+tfs*.42,{ w:900,px:tfs,serif:'cond',c:P.text,ls:-1*u });
+      y+=34*u+tfs*.86; if(d.subtitle){ txt(d.subtitle,pad,y+12*u,{ w:600,px:18*u,serif:'barlow',c:P.mut }); y+=30*u; }
+      y+=14*u;
+      var fTop=foot(W,H,u,pad)-14*u, secH=ext.length?48*u:0, avail=fTop-y-secH, unit=avail/(n+ext.length*.78), rh=Math.min(104*u,unit), gap=Math.max(4*u,rh*.1), h=rh-gap;
+      var tileW=h, logoW=h*1.9, x0=pad, xBar=x0+tileW+logoW+12*u, xEnd=W-pad, bands=[], GRN='#1E9E57', RED='#D23B3B';
+      var badge=function(mv,bx,by,s){ mv=String(mv||'').trim(); if(!mv) return; var up=/^\+/.test(mv), dn=/^-/.test(mv), nw=/new/i.test(mv), lab=nw?'NEW':(up?'▲':dn?'▼':'')+mv.replace(/^[+-]/,'');
+        ctx.font=font(900,s,'cond'); var bw=ctx.measureText(lab).width+s*.9, bh=s*1.35; ctx.fillStyle=nw?P.acc:up?GRN:dn?RED:P.mut;
+        ctx.fillRect(bx-bw,by-bh/2,bw,bh); ctx.fillStyle=nw?'#1a1206':'#fff'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(lab,bx-bw/2,by+s*.05); return bx-bw; };
+      var row=function(r,i,yy,hh,rank,small){ var tc=bandColor(r.team), lw=small?hh*1.6:logoW, tw=small?0:tileW, xb=x0+tw+(tw?6*u:0)+lw+10*u;
+        if(tw){ ctx.fillStyle=P.text; ctx.fillRect(x0,yy,tw,hh); txt(String(rank),x0+tw/2,yy+hh*.53,{ w:900,px:hh*.72,serif:'cond',c:P.bg,al:'center' }); }
+        var lx=x0+tw+(tw?6*u:0); ctx.fillStyle=tc; ctx.fillRect(lx,yy,lw,hh); var im=LG[r.team]; if(im){ drawFit(im,lx+(lw-hh*.86)/2,yy+hh*.07,hh*.86); }
+        ctx.strokeStyle=P.text; ctx.lineWidth=Math.max(2,2.5*u); ctx.strokeRect(xb,yy+1.25*u,xEnd-xb,hh-2.5*u);
+        var vw=r.val2?width(r.val2,800,hh*.34,'cond')+24*u:0;
+        txt(String(r.name||'').toUpperCase(),xb+18*u,yy+hh*.54,{ w:800,px:hh*(small?.4:.46),serif:'cond',c:P.text,ls:.5*u,max:xEnd-xb-vw-110*u });
+        if(r.val2) txt(r.val2,xEnd-16*u,yy+hh*.56,{ w:800,px:hh*.34,serif:'cond',c:P.mut,al:'right' });
+        var bl=badge(r.val,xEnd+6*u,yy+2*u,Math.max(18*u,hh*(small?.3:.32)));
+        return { y0:yy-gap/2, y1:yy+hh+gap/2, popX:bl!=null?bl-4*u:null }; };
+      var yy=y, B1=[];
+      top.forEach(function(r,i){ B1.push(row(r,i,yy,h,i+1)); yy+=rh; });
+      var B2=[];
+      if(ext.length){ yy+=10*u; txt(String(d.section||'').toUpperCase(),pad,yy+16*u,{ w:800,px:22*u,serif:'cond',c:P.acc,ls:2*u }); ctx.fillStyle=P.acc; ctx.fillRect(pad+width(String(d.section||'').toUpperCase(),800,22*u,'cond')+(2*u*String(d.section||'').length)+14*u,yy+16*u,W,Math.max(1,1.5*u)); yy+=secH-10*u;
+        ext.forEach(function(r,i){ B2.push(row(r,n+i,yy,h*.78,n+i+1,true)); yy+=rh*.78; }); }
+      // video: extras first (bottom up), then n → 1
+      var t=1.0; B2.slice().reverse().forEach(function(b){ bands.push({ y0:b.y0, y1:b.y1, t0:t, dx:.35, d:.5, popX:b.popX }); t+=.45; });
+      t+=.35; B1.slice().reverse().forEach(function(b,i){ bands.push({ y0:b.y0, y1:b.y1, t0:t, dx:.4, d:.55, popX:b.popX }); t+=i===B1.length-2?.95:.62; });
+      ANIM={ bands:bands };
+      if(B1.length){ var b1=B1[0], r1y=b1.y0+gap/2, r1h=h;
+        SCENES=[{ din:1.1, hold:2.2, dout:.5, gap:0, draw:function(c,a,lt){ var k=Math.min(1,lt/1.1), sx=x0-200*u+(xEnd-x0+400*u)*k;
+          c.save(); c.beginPath(); c.rect(x0,r1y,xEnd-x0,r1h); c.clip(); var gr=c.createLinearGradient(sx-120*u,0,sx+120*u,0);
+          gr.addColorStop(0,'rgba(255,255,255,0)'); gr.addColorStop(.5,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); c.globalAlpha=lt<1.1?1:0; c.fillStyle=gr; c.fillRect(x0,r1y,xEnd-x0,r1h); c.restore();
+          var pl2=.5+.5*Math.sin(lt*4); c.save(); c.globalAlpha=a*(.55+.45*pl2); c.strokeStyle=P.acc; c.lineWidth=Math.max(3,4*u); c.strokeRect(x0-6*u,r1y-6*u,xEnd-x0+12*u,r1h+12*u); c.restore(); } }]; }
+      return (d.title||'')+'\n\n'+top.map(function(r,i){ return (i+1)+'. '+r.name+(r.val?' ('+(/new/i.test(r.val)?'new':r.val)+')':''); }).join('\n')+'\n\n'+SITE+'\n\n#CollegeBasketball #CBB';
+    }
+  };
 
   T.quad={
     defaults:function(){ return { src:'proj', conf:'', n:40, title:'Who’s Built Like a Contender?', subtitle:SEASON+' projected offense vs. defense', note:'Points per 100 possessions · lines = group median', labels:12, tour:true }; },
@@ -1618,7 +1688,7 @@
     y+=lh*r.lines.length+4*u;
     if(sub&&!LK.hideSub){ var sp=25*u*Math.max(.8,Math.min(1.25,ts)); txt(sub,pad,y+sp*.64,{ w:600,px:sp,serif:'barlow',c:P.mut,max:maxW }); y+=sp*1.44; }
     return y+18*u; }
-  var LK={}, BRANDED=false, PG=0, PGN=1, SCENES=[], PLOT=null;   // SCENES = a template's extra video beats; PLOT = the last scatter's mapping   // PG = page being drawn (0-based), PGN = page count (multi-page graphics)
+  var LK={}, BRANDED=false, PG=0, PGN=1, SCENES=[], PLOT=null, ANIM=null;   // ANIM = a template's timing hint for the video (bands)   // SCENES = a template's extra video beats; PLOT = the last scatter's mapping   // PG = page being drawn (0-based), PGN = page count (multi-page graphics)
   var RAMPS={ pct:['Purple → yellow',null], heat:['Red → green',null], blue:['Blue',[[232,240,252],[130,175,232],[28,78,168]]], gold:['Gold',[[255,244,214],[248,200,90],[214,128,10]]], mono:['Grey',[[238,238,238],[170,170,170],[70,70,70]]] };
   function rampOf(def){ var k=LK.ramp; if(k==='none') return null; return k==='pct'?PCT_RAMP:k==='heat'?HEAT_RAMP:(RAMPS[k]&&RAMPS[k][1])||def; }
   function F(){ return (+LK.fscale||100)/100; }
@@ -2995,11 +3065,11 @@
     var R=rec&&window.TDC_ANIM?TDC_ANIM.record(ctx):null; if(R) ctx=R.ctx;   // video: every canvas call is also written down
     var u=Math.min(W,H)/1080, pad=Math.round(56*u);
     await Promise.all(['800 40px "Playfair Display"','800 40px "Barlow Condensed"','900 40px Barlow','800 40px Barlow','700 40px Barlow','600 40px Barlow','500 40px Barlow','900 20px Inter','800 20px Inter','700 20px Inter','600 20px Inter','500 20px Inter'].map(function(f){ return document.fonts.load(f).catch(function(){}); }));
-    LK=doc(); BRANDED=false; SCENES=[]; PLOT=null; var t=T[S.tpl];
+    LK=doc(); BRANDED=false; SCENES=[]; PLOT=null; ANIM=null; var t=T[S.tpl];
     PGN=t.pages?Math.max(1,+t.pages(doc(),W,H,u,pad)||1):1; PG=Math.max(0,Math.min(+pg||0,PGN-1));
     var cap=await t.draw(doc(),W,H,u,pad);
     if(S.brandLogo!==false&&!t.ownBrand&&!BRANDED) brandMark(W-pad*.45-brandSize(u),pad*.45,brandSize(u));   // top right, as on the sheet titles
-    return { c:off, cap:cap, pg:PG, n:PGN, ops:R&&R.ops, W:W, H:H, scenes:SCENES };
+    return { c:off, cap:cap, pg:PG, n:PGN, ops:R&&R.ops, W:W, H:H, scenes:SCENES, anim:ANIM };
   }
   async function render(){
     if(window.TDC_ANIM) TDC_ANIM.stop();
@@ -3018,7 +3088,7 @@
   // ── controls ──
   // ── LIBRARY (Oct 2026 revamp): every template + every data post as its own entry, grouped and searchable ──
   var LIB=[
-    ['Simple tables',[['table','Table','The go-to: roster or stat leaders, yellow lead column'],['list','Ranked list','Numbered list with a value'],['prank','Player rankings','Rank players by overall or any stat; filter by position, class, conference'],['heat','Heat table','Leaders with percentile colours'],['teams','Team table','Team rankings sheet'],['allconf','All-Conference','Projected all-league teams']]],
+    ['Simple tables',[['top10','Top 10 countdown','Ranked teams with movement badges; the video counts down 10 \u2192 1'],['table','Table','The go-to: roster or stat leaders, yellow lead column'],['list','Ranked list','Numbered list with a value'],['prank','Player rankings','Rank players by overall or any stat; filter by position, class, conference'],['heat','Heat table','Leaders with percentile colours'],['teams','Team table','Team rankings sheet'],['allconf','All-Conference','Projected all-league teams']]],
     ['Charts',[['quad','Contender quadrant','Offense vs defense, every team plotted'],['genome','Shot Genome','Shot quality vs shot-making'],['money','Moneyball','What the transfer market misprices'],['crunch','Crunch time','Who takes over late in games'],['pcard','Player chart','One player\u2019s percentile profile'],['leaders','Percentile leaders','Top players by one stat'],['cards','Card grid','Player cards in a grid'],['onoff','On/Off swings','Biggest on/off impact'],['after','Shot value','What each shot zone is worth'],['nil','NIL value','Market value leaders']]],
     ['Odds',[['odds','POY odds','Award race odds'],['confodds','Conference odds','Title odds by league']]],
     ['Team pages',[['rgrid','Roster grid','Headshot grid: overall, logo and a stat line per player'],['sched','Schedule predictions','Every game: our line + win odds (multi-page)'],['shotchart','Shot chart','A team\u2019s real shot chart, offense + defense'],['move','Transfer move','A transfer at his new school: projection, team + fit'],['depth','Depth chart','A team\u2019s roster sheet'],['lineups','Lineups','Best five-man lineups'],['matchup','Matchup','Two teams side by side']]]
@@ -3049,7 +3119,7 @@
   document.addEventListener('toggle',function(e){ var el=e.target; if(el.classList&&el.classList.contains('sec')&&el.dataset.sec&&el.closest('#editor')){ (S.fold=S.fold||{})[el.dataset.sec]=el.open; save(); } },true);
   function syncControls(){ paintLib();
     $('size').value=S.size; $('theme').value=S.theme; $('shots').checked=S.shots; $('handle').value=S.handle; $('hidePl').value=S.hide||''; $('brandLogo').checked=S.brandLogo!==false; }
-  var AUTO={ prank:['metric','season','n','conf','team','mix','pos','cls'], pcard:['span'], rgrid:['team','n'], sched:['team'], shotchart:['team','player','who','season','style'], list:['src','stat','season'], posts:['key','team','conf','n','season','dir','pstat','tier','pcls','ret'], cards:['metric','season','who','minFga','n','conf','team','mix'], leaders:['metric','season','who','minFga','n','conf','team','mix'], heat:['metric','season','n','conf','team','mix'], lineups:['metric','season','minPoss','n','conf','team'], teams:['sort','n','conf'], depth:['team'], table:['src','stat','season','team','conf','n','mix'], money:['mode','n','conf','team'], crunch:['dir','who','n','min','conf','team','sort'], odds:['scope','award','n'], onoff:['metric','season','dir','n','minOn','conf','team'], after:['season','team','conf'], confodds:['conf','n'], nil:['mode','n','minMpg','conf','team'] };   // charts whose rows come from a load
+  var AUTO={ top10:['n','extra','days','conf'], prank:['metric','season','n','conf','team','mix','pos','cls'], pcard:['span'], rgrid:['team','n'], sched:['team'], shotchart:['team','player','who','season','style'], list:['src','stat','season'], posts:['key','team','conf','n','season','dir','pstat','tier','pcls','ret'], cards:['metric','season','who','minFga','n','conf','team','mix'], leaders:['metric','season','who','minFga','n','conf','team','mix'], heat:['metric','season','n','conf','team','mix'], lineups:['metric','season','minPoss','n','conf','team'], teams:['sort','n','conf'], depth:['team'], table:['src','stat','season','team','conf','n','mix'], money:['mode','n','conf','team'], crunch:['dir','who','n','min','conf','team','sort'], odds:['scope','award','n'], onoff:['metric','season','dir','n','minOn','conf','team'], after:['season','team','conf'], confodds:['conf','n'], nil:['mode','n','minMpg','conf','team'] };   // charts whose rows come from a load
   async function autoLoad(){ var d=doc(), R=d.rows||d.starters;   // depth charts keep their players in starters / bench
     // Transfer move: a graphic loaded by an older version (before the with/without table, AdjO/AdjD…) reloads itself once
     // so the owner sees the current layout without pressing Load again (owner, Oct 20 2026: "it's not showing up")
@@ -3094,7 +3164,7 @@
     }catch(e){ if(e.name!=='AbortError') status('Share failed: '+e.message,true); } };
   // ── video (Dec 11 2026): the same graphic, animated — rows build top to bottom, bars wipe in, numbers count up ──
   S.vidLen=S.vidLen||7; $('vidLen').value=String(S.vidLen); $('vidLen').onchange=function(){ S.vidLen=+this.value; save(); };
-  async function animPlan(){ var f=await frame(S.page||0,true); return TDC_ANIM.plan(f.ops,f.W,f.H,{ scenes:f.scenes }); }
+  async function animPlan(){ var f=await frame(S.page||0,true); return TDC_ANIM.plan(f.ops,f.W,f.H,Object.assign({ scenes:f.scenes },f.anim||{})); }
   function vname(ext){ return 'tdc-'+S.tpl+'-'+S.size+'-'+new Date().toISOString().slice(0,10)+(PGN>1?'-p'+((S.page||0)+1):'')+'.'+ext; }
   var vidOn=false;
   async function animate(rec){
