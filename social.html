@@ -678,100 +678,45 @@
   }
 
   // ── Contender quadrant: offense vs defense, every team as its logo ──
-  // ── video zone tour (Dec 12 2026, owner: "realms of areas … a contender trapezoid that then disappears to a different one") ──
-  // A zone = half-planes in DATA units ([a,b,c] keeps a·x + b·y ≤ c), clipped to the plot window. Each zone becomes one
-  // video scene: everything outside is washed back, the zone fills + outlines in, and a chip names it with its team count.
+  // ── video: the sweeping contender line (Dec 12 2026; owner picked this over zone shapes) ──
+  // A diagonal line of equal net rating (offense − defense) sweeps in from the bottom-left; every logo it passes greys out
+  // while a counter ticks down "teams above the line", slowing as it nears the contender bar. It stops there and the
+  // teams still above it glow. clipHalf keeps the a·x + b·y ≤ c side of a polygon (data units).
   function clipHalf(poly,h){ var out=[]; for(var i=0;i<poly.length;i++){ var A=poly[i], Bp=poly[(i+1)%poly.length], fa=h[0]*A[0]+h[1]*A[1]-h[2], fb=h[0]*Bp[0]+h[1]*Bp[1]-h[2];
       if(fa<=0) out.push(A); if((fa<0)!==(fb<0)&&fa!==fb){ var t=fa/(fa-fb); out.push([A[0]+(Bp[0]-A[0])*t,A[1]+(Bp[1]-A[1])*t]); } } return out; }
-  // The outline isn't straight lines: it's traced from a mask (the zone's half-planes, plus a bulge around every member
-  // whose logo sits on or past the line, minus a dent/channel around every non-member whose logo pokes in), then smoothed.
-  // So the line bends to let a team in or keep one out (owner, Dec 12: "isn't always linear … can deviate to let some in or not").
-  function zoneOutline(poly,mem,non,r,pl,W,H){
-    var g=4, w=Math.ceil(W/g), h=Math.ceil(H/g), c=document.createElement('canvas'); c.width=w; c.height=h; var x=c.getContext('2d');
-    x.scale(1/g,1/g); x.beginPath(); x.rect(pl.L,pl.T,pl.R-pl.L,pl.B-pl.T); x.clip();
-    var inside=function(px,py){ var o=false; for(var i=0,j=poly.length-1;i<poly.length;j=i++){ var a=poly[i], b=poly[j];
-        if((a[1]>py)!==(b[1]>py)&&px<(b[0]-a[0])*(py-a[1])/(b[1]-a[1])+a[0]) o=!o; } return o; };
-    var near=function(px,py){ var best=null, bd=1e9; for(var i=0;i<poly.length;i++){ var A=poly[i], B=poly[(i+1)%poly.length], vx=B[0]-A[0], vy=B[1]-A[1],
-        t=Math.max(0,Math.min(1,((px-A[0])*vx+(py-A[1])*vy)/(vx*vx+vy*vy||1))), qx=A[0]+vx*t, qy=A[1]+vy*t, d=Math.hypot(qx-px,qy-py); if(d<bd){ bd=d; best=[qx,qy,d]; } } return best; };
-    x.fillStyle='#fff'; x.beginPath(); poly.forEach(function(q,i){ i?x.lineTo(q[0],q[1]):x.moveTo(q[0],q[1]); }); x.closePath(); x.fill();
-    x.lineCap='round'; x.strokeStyle='#fff';
-    mem.forEach(function(p){ var n=near(p[0],p[1]); if(inside(p[0],p[1])&&n[2]>r*1.3) return;   // well inside already
-      x.beginPath(); x.arc(p[0],p[1],r*1.35,0,Math.PI*2); x.fill(); if(!inside(p[0],p[1])){ x.lineWidth=r*2.4; x.beginPath(); x.moveTo(p[0],p[1]); x.lineTo(n[0],n[1]); x.stroke(); } });
-    x.globalCompositeOperation='destination-out';
-    non.forEach(function(p){ var n=near(p[0],p[1]), ins=inside(p[0],p[1]); if(!ins&&n[2]>r*1.2) return;   // clear of the zone
-      x.beginPath(); x.arc(p[0],p[1],r*1.25,0,Math.PI*2); x.fill();
-      if(ins){ var ex=n[0]+(n[0]-p[0])/(n[2]||1)*r, ey=n[1]+(n[1]-p[1])/(n[2]||1)*r; x.lineWidth=r*2.1; x.beginPath(); x.moveTo(p[0],p[1]); x.lineTo(ex,ey); x.stroke(); } });
-    var D=x.getImageData(0,0,w,h).data, Bm=new Uint8Array(w*h); for(var i=0;i<w*h;i++) Bm[i]=D[i*4+3]>127?1:0;
-    // largest piece
-    var lab=new Int32Array(w*h), best=0, bestN=0, id=0;
-    for(var i2=0;i2<w*h;i2++){ if(!Bm[i2]||lab[i2]) continue; id++; var st=[i2], n2=0; lab[i2]=id;
-      while(st.length){ var k=st.pop(), kx=k%w, ky=(k-kx)/w; n2++; [[1,0],[-1,0],[0,1],[0,-1]].forEach(function(dd){ var nx=kx+dd[0], ny=ky+dd[1], nk=ny*w+nx;
-          if(nx>=0&&ny>=0&&nx<w&&ny<h&&Bm[nk]&&!lab[nk]){ lab[nk]=id; st.push(nk); } }); }
-      if(n2>bestN){ bestN=n2; best=id; } }
-    if(!best) return poly;
-    var sx=-1, sy=-1; for(var j2=0;j2<w*h&&sx<0;j2++) if(lab[j2]===best){ sx=j2%w; sy=(j2-sx)/w; }
-    var on=function(px,py){ return px>=0&&py>=0&&px<w&&py<h&&lab[py*w+px]===best; };
-    var DX=[1,1,0,-1,-1,-1,0,1], DY=[0,1,1,1,0,-1,-1,-1], cx=sx, cy=sy, dir=0, out=[], lim=w*h;
-    do{ out.push([cx*g+g/2,cy*g+g/2]); var f=false;
-      for(var m=0;m<8;m++){ var d=(dir+6+m)%8; if(on(cx+DX[d],cy+DY[d])){ cx+=DX[d]; cy+=DY[d]; dir=d; f=true; break; } }
-      if(!f) break; }while((cx!==sx||cy!==sy)&&out.length<lim);
-    // thin the staircase, then round it off (Chaikin)
-    var pts=out.filter(function(q,i){ return i%3===0; }); if(pts.length<3) return poly;
-    for(var it=0;it<3;it++){ var nx2=[]; for(var q=0;q<pts.length;q++){ var A=pts[q], B=pts[(q+1)%pts.length];
-        nx2.push([A[0]*.75+B[0]*.25,A[1]*.75+B[1]*.25],[A[0]*.25+B[0]*.75,A[1]*.25+B[1]*.75]); } pts=nx2; }
-    return pts;
-  }
-  function zoneScenes(zones,u,W,H){ var pl=PLOT; if(!pl) return [];
-    var named=function(list,p){ return (list||[]).some(function(n){ return n&&(onTeam(p.team,n)||tkey(p.lab||'')===tkey(n)); }); };
-    return zones.map(function(z){
-      var poly=[[pl.x0,pl.y0],[pl.x1,pl.y0],[pl.x1,pl.y1],[pl.x0,pl.y1]]; z.half.forEach(function(h){ poly=clipHalf(poly,h); });
-      if(poly.length<3) return null;
-      var rule=function(p){ return z.half.every(function(h){ return h[0]*p.x+h[1]*p.y<=h[2]+1e-9; }); };
-      var isIn=function(p){ return named(z.add,p)||(rule(p)&&!named(z.drop,p)); };
-      var inZone=pl.pts.filter(isIn), r=(pl.s||40*u)/2+5*u;
-      var cp0=poly.map(function(q){ return [pl.X(q[0]),pl.Y(q[1])]; });
-      var cp=zoneOutline(cp0,inZone.map(function(p){ return [pl.X(p.x),pl.Y(p.y)]; }),pl.pts.filter(function(p){ return !isIn(p); }).map(function(p){ return [pl.X(p.x),pl.Y(p.y)]; }),r,pl,W,H);
-      var cx=0, cy=0; cp.forEach(function(q){ cx+=q[0]; cy+=q[1]; }); cx/=cp.length; cy/=cp.length;
-      var sub=(z.sub?z.sub+' · ':'')+inZone.length+' team'+(inZone.length===1?'':'s');
-      // the box FORMS: its outline traces itself around the zone, the fill floods in, then the name chip slides out of the
-      // emptiest corner and a leader line runs from it and ATTACHES to the box (owner, Dec 12: "slower … the box forming and attaching")
-      var per=0; cp.forEach(function(q,i){ var n2=cp[(i+1)%cp.length]; per+=Math.hypot(n2[0]-q[0],n2[1]-q[1]); });
-      var cs=[[pl.L+18*u,pl.T+18*u,'left','top'],[pl.R-18*u,pl.T+18*u,'right','top'],[pl.L+18*u,pl.B-18*u,'left','bottom'],[pl.R-18*u,pl.B-18*u,'right','bottom']]
-        .sort(function(p1,p2){ return Math.hypot(p2[0]-cx,p2[1]-cy)-Math.hypot(p1[0]-cx,p1[1]-cy); })[0];
-      // start the trace at the vertex nearest the chip so the outline "grows" out toward it last
-      var st=0, bd=1e9; cp.forEach(function(q,i){ var dd=Math.hypot(q[0]-cs[0],q[1]-cs[1]); if(dd<bd){ bd=dd; st=i; } }); cp=cp.slice(st).concat(cp.slice(0,st));
-      var span=function(lt,a0,a1){ return Math.max(0,Math.min(1,(lt-a0)/(a1-a0))); }, ez=function(p){ return 1-Math.pow(1-p,3); };
-      var DIN=2.6;
-      return { din:DIN, hold:z.hold||3, dout:.8, gap:.35, draw:function(c,a,lt){
-        var out=lt>DIN?a:1, trace=ez(span(lt,.05,1.25)), fill=ez(span(lt,1.0,1.7)), chip=ez(span(lt,1.55,2.15)), link=ez(span(lt,1.95,2.55));
-        // wash everything else in the plot back (rides with the fill)
-        c.save(); c.beginPath(); c.rect(pl.L,pl.T,pl.R-pl.L,pl.B-pl.T); cp.forEach(function(q,i){ i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]); }); c.closePath();
-        c.globalAlpha=.74*Math.max(fill,trace*.35)*out; c.fillStyle=P.bg; c.fill('evenodd'); c.restore();
-        var col=z.color||P.acc, path=function(){ c.beginPath(); cp.forEach(function(q,i){ i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]); }); c.closePath(); };
-        c.save(); path(); c.globalAlpha=.14*fill*out; c.fillStyle=col; c.fill(); c.restore();
-        // outline tracing around the perimeter, with a bright head while it draws
-        c.save(); c.globalAlpha=out; c.lineWidth=Math.max(2,3.5*u); c.strokeStyle=col; c.lineJoin='round'; c.lineCap='round';
-        c.setLineDash([per*trace,per+10]); path(); c.stroke(); c.restore();
-        if(trace>0&&trace<1){ var want=per*trace, acc=0; for(var i=0;i<cp.length;i++){ var A=cp[i], Bq=cp[(i+1)%cp.length], L2=Math.hypot(Bq[0]-A[0],Bq[1]-A[1]);
-            if(acc+L2>=want){ var f=(want-acc)/L2, hx=A[0]+(Bq[0]-A[0])*f, hy=A[1]+(Bq[1]-A[1])*f; c.save(); c.globalAlpha=out; c.fillStyle=col; c.beginPath(); c.arc(hx,hy,7*u,0,Math.PI*2); c.fill();
-              c.globalAlpha=.25*out; c.beginPath(); c.arc(hx,hy,16*u,0,Math.PI*2); c.fill(); c.restore(); break; } acc+=L2; } }
-        if(chip<=0) return;
-        var f1=34*u, f2=17*u; c.font=font(800,f1,'cond'); var w1=c.measureText(z.name.toUpperCase()).width; c.font=font(700,f2); var w2=c.measureText(sub).width;
-        var bw=Math.max(w1,w2)+36*u, bh=f1+f2+34*u, bx=cs[2]==='left'?cs[0]:cs[0]-bw, by=cs[3]==='top'?cs[1]:cs[1]-bh;
-        var dx=(cs[2]==='left'?-1:1)*(1-chip)*60*u;
-        // leader line: from the chip's inner edge to the nearest point on the box, ending in a dot where it attaches
-        var ax=cs[2]==='left'?bx+bw:bx, ay=by+bh/2, best=null, bdist=1e9;
-        for(var j=0;j<cp.length;j++){ var P1=cp[j], P2=cp[(j+1)%cp.length], vx=P2[0]-P1[0], vy=P2[1]-P1[1], tt=Math.max(0,Math.min(1,((ax-P1[0])*vx+(ay-P1[1])*vy)/(vx*vx+vy*vy||1))),
-            qx=P1[0]+vx*tt, qy=P1[1]+vy*tt, dd2=Math.hypot(qx-ax,qy-ay); if(dd2<bdist){ bdist=dd2; best=[qx,qy]; } }
-        if(link>0&&best&&bdist>8*u){ c.save(); c.globalAlpha=out; c.strokeStyle=col; c.lineWidth=Math.max(2,2.5*u); c.lineCap='round';
-          c.beginPath(); c.moveTo(ax,ay); c.lineTo(ax+(best[0]-ax)*link,ay+(best[1]-ay)*link); c.stroke();
-          if(link>=1){ c.fillStyle=col; c.beginPath(); c.arc(best[0],best[1],7*u,0,Math.PI*2); c.fill(); c.fillStyle=P.bg; c.beginPath(); c.arc(best[0],best[1],3*u,0,Math.PI*2); c.fill(); }
-          c.restore(); }
-        c.save(); c.globalAlpha=chip*out; c.translate(dx,0); c.fillStyle=P.text; c.fillRect(bx,by,bw,bh); c.fillStyle=col; c.fillRect(bx,by,6*u,bh);
-        c.textAlign='left'; c.textBaseline='top'; c.font=font(800,f1,'cond'); c.fillStyle=P.bg; c.fillText(z.name.toUpperCase(),bx+20*u,by+12*u);
-        c.font=font(700,f2); c.globalAlpha=chip*out*.8; c.fillText(sub,bx+20*u,by+18*u+f1); c.restore();
-      } };
-    }).filter(Boolean); }
+  function sweepScene(cut,u,label){ var pl=PLOT; if(!pl) return [];
+    var net=function(p){ return p.x-p.y; }, nets=pl.pts.map(net), lo=Math.min.apply(null,nets)-1, win=[[pl.x0,pl.y0],[pl.x1,pl.y0],[pl.x1,pl.y1],[pl.x0,pl.y1]];
+    var top=pl.pts.filter(function(p){ return net(p)>=cut; }), r=(pl.s||40*u)*.62;
+    var SW=5, GL=1.3, ez=function(p){ p=Math.max(0,Math.min(1,p)); return p<.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2; };
+    return [{ din:SW+GL, hold:3.2, dout:.8, gap:.2, draw:function(c,a,lt){
+      var out=lt>SW+GL?a:1, k=ez(lt/SW), cv=lo+(cut-lo)*k, done=lt>=SW;
+      // wash below the line
+      var below=clipHalf(win,[1,-1,cv]).map(function(q){ return [pl.X(q[0]),pl.Y(q[1])]; });
+      if(below.length>2){ c.save(); c.beginPath(); c.rect(pl.L,pl.T,pl.R-pl.L,pl.B-pl.T); c.clip(); c.beginPath(); below.forEach(function(q,i){ i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]); }); c.closePath();
+        c.globalAlpha=.78*out; c.fillStyle=P.bg; c.fill(); c.restore(); }
+      // the line itself (where x − y = cv crosses the plot window)
+      var seg=clipHalf(win,[1,-1,cv]).filter(function(q){ return Math.abs(q[0]-q[1]-cv)<1e-6; }).map(function(q){ return [pl.X(q[0]),pl.Y(q[1])]; });
+      if(seg.length>=2){ var A=seg[0], B=seg[seg.length-1];
+        c.save(); c.globalAlpha=out; c.strokeStyle=P.acc; c.lineCap='round';
+        c.globalAlpha=.22*out; c.lineWidth=16*u; c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(B[0],B[1]); c.stroke();
+        c.globalAlpha=out; c.lineWidth=Math.max(2.5,4*u); c.beginPath(); c.moveTo(A[0],A[1]); c.lineTo(B[0],B[1]); c.stroke();
+        // net tag riding the line, near its upper-left end
+        var tx=A[0]+(B[0]-A[0])*(A[1]<B[1]?.18:.82), ty=A[1]+(B[1]-A[1])*(A[1]<B[1]?.18:.82), tg='NET '+(cv>=0?'+':'')+Math.round(cv);
+        c.font=font(800,18*u,'cond'); var tw=c.measureText(tg).width+20*u;
+        c.fillStyle=P.acc; c.fillRect(tx-tw/2,ty-16*u,tw,32*u); c.fillStyle=P.bg; c.textAlign='center'; c.textBaseline='middle'; c.fillText(tg,tx,ty+1*u); c.restore(); }
+      // contenders glow once the line stops
+      if(done){ var g=Math.min(1,(lt-SW)/.5), pulse=.5+.5*Math.sin((lt-SW)*5);
+        top.forEach(function(p){ var X=pl.X(p.x), Y=pl.Y(p.y); c.save(); c.globalAlpha=out*g*(.18+.12*pulse); c.fillStyle=P.acc; c.beginPath(); c.arc(X,Y,r*1.35,0,Math.PI*2); c.fill();
+          c.globalAlpha=out*g; c.lineWidth=Math.max(2,3*u); c.strokeStyle=P.acc; c.beginPath(); c.arc(X,Y,r*(1+.08*pulse),0,Math.PI*2); c.stroke(); c.restore(); }); }
+      // counter chip, bottom-left (the side the line leaves behind)
+      var n=pl.pts.filter(function(p){ return net(p)>=cv; }).length, f1=60*u, f2=17*u, big=done?String(top.length):String(n);
+      var l1=done?(label||'Title contenders').toUpperCase():'TEAMS ABOVE THE LINE', l2=done?'Net +'+cut+' or better':'Sweeping up to net +'+cut+'…';
+      c.font=font(800,f1,'cond'); var wn=c.measureText(big).width; c.font=font(800,24*u,'cond'); var w1=c.measureText(l1).width; c.font=font(700,f2); var w2=c.measureText(l2).width;
+      var bw=wn+Math.max(w1,w2)+56*u, bh=f1+26*u, bx=pl.L+18*u, by=pl.B-18*u-bh, ch=Math.min(1,lt/.5);
+      c.save(); c.globalAlpha=out*ch; c.translate(0,(1-ch)*16*u); c.fillStyle=P.text; c.fillRect(bx,by,bw,bh); c.fillStyle=P.acc; c.fillRect(bx,by,6*u,bh);
+      c.textBaseline='middle'; c.textAlign='left'; c.font=font(800,f1,'cond'); c.fillStyle=P.acc; c.fillText(big,bx+20*u,by+bh/2+2*u);
+      c.fillStyle=P.bg; c.font=font(800,24*u,'cond'); c.fillText(l1,bx+wn+38*u,by+bh/2-12*u); c.globalAlpha=out*ch*.8; c.font=font(700,f2); c.fillText(l2,bx+wn+38*u,by+bh/2+16*u); c.restore();
+    } }]; }
 
   T.quad={
     defaults:function(){ return { src:'proj', conf:'', n:40, title:'Who’s Built Like a Contender?', subtitle:SEASON+' projected offense vs. defense', note:'Points per 100 possessions · lines = group median', labels:12, tour:true }; },
@@ -781,9 +726,7 @@
         '<div><label class="f">Teams (top N)</label><input data-k="n" type="number" min="5" max="120" value="'+d.n+'"></div></div>'+
         scopeUI(d,{ hl:true, hint:'The highlighted team is ringed and labelled, and added if it’s outside the top N or the conference.' })+
         '<label class="f">Name labels (top N)</label><input data-k="labels" type="number" min="0" max="60" value="'+d.labels+'">'+
-        '<label class="chk"><input type="checkbox" data-k="tour"'+(d.tour!==false?' checked':'')+'> Video: tour the zones (contenders → knocking on the door → offense-first → defense-first)</label>'+
-        '<label class="f">Pull into Title contenders <span style="color:var(--text3);font-weight:500">the line bends to take them in</span></label><input data-k="zin" list="tmList" placeholder="e.g. Kansas, Arizona" value="'+esc(d.zin||'')+'">'+
-        '<label class="f">Keep out of Title contenders <span style="color:var(--text3);font-weight:500">the line bends around them</span></label><input data-k="zout" list="tmList" placeholder="e.g. Iowa State" value="'+esc(d.zout||'')+'">'+textEditor(d);
+        '<label class="chk"><input type="checkbox" data-k="tour"'+(d.tour!==false?' checked':'')+'> Video: sweep the contender line across the chart</label>'+textEditor(d);
     },
     draw:async function(d,W,H,u,pad){
       bg(W,H); var rs=await ratings(), pts=[];
@@ -805,16 +748,9 @@
       await scatter(W,H,u,pad,y0,fTop,{ pts:pts, xLabel:'OFFENSE →  (POINTS SCORED / 100)', yLabel:'DEFENSE →  (POINTS ALLOWED / 100, BETTER = UP)', yInvert:true,
         corners:['Defense-first','Elite both ends','Below median both ends','Offense-first'] });
       if(d.tour!==false&&PLOT&&pts.length>=8){
-        // contender line = net rating (offense − defense) of the 8th-best team on the chart, rounded down: the elite-both-ends
-        // corner above it is the "title contender" trapezoid; the rest of that corner is knocking on the door
+        // contender line = net rating (offense − defense) of the 8th-best team on the chart, rounded down
         var nets=pts.map(function(p){ return p.x-p.y; }).sort(function(a,b){ return b-a; }), cut=Math.floor(nets[Math.min(7,nets.length-1)]), mx=PLOT.mx, my=PLOT.my;
-        var zin=(d.zin||'').split(',').map(function(t){ return t.trim(); }).filter(Boolean), zout=(d.zout||'').split(',').map(function(t){ return t.trim(); }).filter(Boolean);
-        SCENES=zoneScenes([
-          { name:'Title contenders', sub:'Top half both ends, net +'+cut+' or better', half:[[-1,0,-mx],[0,1,my],[-1,1,-cut]], add:zin, drop:zout },
-          { name:'Knocking on the door', sub:'Top half both ends, not there yet', half:[[-1,0,-mx],[0,1,my],[1,-1,cut]], add:zout, drop:zin },
-          { name:'Offense-first', sub:'Top-half offense, bottom-half defense', half:[[-1,0,-mx],[0,-1,-my]], color:'#2F7FC1', drop:zin },
-          { name:'Defense-first', sub:'Top-half defense, bottom-half offense', half:[[1,0,mx],[0,1,my]], color:'#2E9A62', drop:zin }
-        ],u,W,H);
+        SCENES=sweepScene(cut,u);
       }
       var both=pts.filter(function(p){ return p.x>pts.map(function(q){ return q.x; }).sort(function(a,b){ return a-b; })[Math.floor(pts.length/2)]; });
       return d.title+'\n\n'+d.subtitle+'. Top-right = elite on both ends.\n\n'+SITE+'\n\n#CollegeBasketball #CBB #Analytics';
