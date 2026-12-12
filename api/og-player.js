@@ -70,6 +70,16 @@ module.exports = async function (req, res) {
   var espn = (q.espn ? String(q.espn) : '').replace(/[^0-9]/g, '');
   var nameParam = (q.name ? String(q.name) : '').trim();
 
+  // name-only links (player.html?name=X[&team=Y]): find the ESPN id so the canonical is the one ?espn= address (Dec 2026 —
+  // Search Console showed name= / team= / tab= variants as unindexed duplicates of the same player)
+  if (!espn && nameParam) {
+    try {
+      var tq = q.team ? '&team=eq.' + encodeURIComponent(String(q.team)) : '';
+      var hit = await getJSON(SB + '/rest/v1/players?name=eq.' + encodeURIComponent(nameParam) + tq + '&espn_id=not.is.null&select=espn_id&limit=2');
+      if (hit && hit.length === 1 && hit[0].espn_id) espn = String(hit[0].espn_id).replace(/[^0-9]/g, '');
+    } catch (e) {}
+  }
+
   var html = null;
   try { html = await (await fetch(base + '/player.html', { headers: { 'user-agent': 'tdc-og-fetch' } })).text(); } catch (e) { html = null; }
   if (!html) {

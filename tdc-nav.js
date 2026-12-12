@@ -10,6 +10,27 @@
    is auto-highlighted.
 
    Usage: `<script src="tdc-nav.js?v=28"></script>` near the top of <body>. */
+// Canonical address (Dec 2026, Search Console: ~29k "duplicate without user-selected canonical"). Each page names its one
+// real URL: the params that change WHAT the page is are kept, view state (tab, filters, sign-in return paths…) is dropped.
+// A page that already has a canonical (static, or player/team pages served to crawlers by api/og-*) is left alone.
+(function () {
+  try {
+    if (document.querySelector('link[rel="canonical"]')) return;
+    var page = location.pathname.split('/').pop() || 'index.html';
+    var KEEP = { 'game.html': ['id'], 'conference.html': ['conf', 'season'], 'roster.html': [], 'index.html': [],
+      'player.html': ['espn'], 'team.html': ['team'], 'preview.html': ['team', 'opp', 'date'], 'coach.html': ['slug'],
+      'shot-compare.html': ['a', 'b'], 'compare-players.html': ['mode'], 'fan.html': ['team'], 'today.html': [], 'recap.html': [] };
+    var DROP = /^(tab|sub|view|next|live|edit|x|v|s|q|ref|fbclid|gclid|utm_.*)$/i;
+    var sp = new URLSearchParams(location.search), out = [];
+    if (page === 'player.html' && !sp.get('espn') && sp.get('name')) KEEP['player.html'] = ['name'];
+    if (KEEP[page]) KEEP[page].forEach(function (k) { var v = sp.get(k); if (v) out.push([k, v]); });
+    else sp.forEach(function (v, k) { if (v && !DROP.test(k)) out.push([k, v]); });
+    var qs = out.map(function (kv) { return encodeURIComponent(kv[0]) + '=' + encodeURIComponent(kv[1]); }).join('&');
+    var l = document.createElement('link'); l.rel = 'canonical';
+    l.href = 'https://www.thedepthchartcbb.com/' + (page === 'index.html' ? '' : page) + (qs ? '?' + qs : '');
+    document.head.appendChild(l);
+  } catch (e) {}
+})();
 (function () {
   if (window.__tdcNav) return; window.__tdcNav = 1;
 

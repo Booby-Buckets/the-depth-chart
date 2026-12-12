@@ -1,3 +1,11 @@
+// Canonical address (Dec 2026): bet/?team=… and other view-state variants were indexed as duplicates. Keep only a game id.
+(function () { try {
+  if (document.querySelector('link[rel="canonical"]')) return;
+  var page = location.pathname.split('/').pop(), id = new URLSearchParams(location.search).get('id');
+  var l = document.createElement('link'); l.rel = 'canonical';
+  l.href = 'https://www.thedepthchartcbb.com/bet/' + (page && page !== 'index.html' ? page : '') + (page === 'game.html' && id ? '?id=' + encodeURIComponent(id) : '');
+  document.head.appendChild(l);
+} catch (e) {} })();
 /* bet-shell.js — TDC Bet's frame, shared by every page: top bar, mobile tab bar, footer, theme, the bet slip,
  * paywall cards, toasts. Pages add <div id="bxApp"></div>-style content between the shell's header and footer;
  * this file injects the header/footer around <main class="bx-main">.
