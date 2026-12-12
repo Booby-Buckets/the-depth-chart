@@ -83,7 +83,11 @@
       }
       try{ x[k].apply(x, a); }catch(e){}
     });
-    return { ops: ops, items: items, W: W, H: H, end: last };
+    // scenes (a template's own extra beats, e.g. the quadrant's zone tour): one after another once the graphic has built
+    var scenes = (o.scenes || []).slice(), at = last + .5;
+    scenes.forEach(function(sc){ sc.t0 = at; sc.din = sc.din || .45; sc.hold = sc.hold || 1.7; sc.dout = sc.dout || .45; at += sc.din + sc.hold + sc.dout + .12; });
+    if(scenes.length) last = at;
+    return { ops: ops, items: items, W: W, H: H, end: last, scenes: scenes };
   }
 
   function ease(p){ p = Math.max(0, Math.min(1, p)); return 1 - Math.pow(1 - p, 3); }
@@ -110,6 +114,10 @@
       }catch(er){}
       x.restore();
     }
+    (pl.scenes || []).forEach(function(sc){ var lt = t - sc.t0, T = sc.din + sc.hold + sc.dout; if(lt <= 0 || lt >= T) return;
+      var a = lt < sc.din ? ease(lt/sc.din) : lt < sc.din + sc.hold ? 1 : 1 - ease((lt - sc.din - sc.hold)/sc.dout);
+      x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = 1; x.setLineDash([]); x.filter = 'none'; x.globalCompositeOperation = 'source-over';
+      try{ sc.draw(x, a, lt); }catch(e){ console.warn(e); } x.restore(); });
   }
 
   function mime(){

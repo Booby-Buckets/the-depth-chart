@@ -23,7 +23,7 @@
   <script src="tdc-histguard.js?v=2"></script>
   <script src="tdc-proj.js?v=fast1"></script>
   <script src="social-posts.js?v=20"></script>
-  <script src="social-anim.js?v=2"></script>
+  <script src="social-anim.js?v=3"></script>
   <script src="bigboard-engine.js?v=32"></script>
   <style>
     :root{--bg:#FAF9F6;--bg2:#F1EFEA;--bg3:#E6E3DB;--border:#DEDACF;--border2:#C6C0B2;--text:#1A1814;--text2:#4A463C;--text3:#8A867A;--accent:#A8843C;--accent-soft:rgba(168,132,60,.13);--green:#1a8c3a;--red:#cc2200;}
@@ -610,6 +610,7 @@
     var x0=o.xmin!=null?o.xmin:Math.min.apply(null,xs), x1=o.xmax!=null?o.xmax:Math.max.apply(null,xs), y0d=o.ymin!=null?o.ymin:Math.min.apply(null,ys), y1d=o.ymax!=null?o.ymax:Math.max.apply(null,ys);
     var px=(x1-x0)*.07||1, py=(y1d-y0d)*.07||1; if(o.xmin==null){ x0-=px; x1+=px; } if(o.ymin==null){ y0d-=py; y1d+=py; }
     var X=function(v){ return L+(R-L)*(v-x0)/(x1-x0); }, Y=function(v){ var t=(v-y0d)/(y1d-y0d); return o.yInvert?Tp+(B-Tp)*t:B-(B-Tp)*t; };
+    PLOT={ L:L, R:R, T:Tp, B:B, X:X, Y:Y, x0:x0, x1:x1, y0:y0d, y1:y1d, pts:pts };
     // grid + ticks
     ctx.lineWidth=Math.max(1,u);
     niceTicks(x0,x1,6).forEach(function(v){ var x=X(v); ctx.strokeStyle=P.line; ctx.globalAlpha=.6; ctx.beginPath(); ctx.moveTo(x,Tp); ctx.lineTo(x,B); ctx.stroke(); ctx.globalAlpha=1;
@@ -621,6 +622,7 @@
     // median guides
     var med=function(a){ var s=a.slice().sort(function(p,q){ return p-q; }); return s[Math.floor(s.length/2)]; };
     var mx=o.midX!=null?o.midX:med(xs), my=o.midY!=null?o.midY:med(ys);
+    PLOT.mx=mx; PLOT.my=my;
     if(!o.noMed){ ctx.save(); ctx.setLineDash([6*u,6*u]); ctx.strokeStyle=P.acc; ctx.lineWidth=Math.max(1.2,1.5*u);
       ctx.beginPath(); ctx.moveTo(X(mx),Tp); ctx.lineTo(X(mx),B); ctx.moveTo(L,Y(my)); ctx.lineTo(R,Y(my)); ctx.stroke(); ctx.restore(); }
     if(o.line){ var k=o.line.k, b0=o.line.b||0, fy=function(x){ return k*x+b0; };   // y = k·x + b across the visible window
@@ -676,14 +678,44 @@
   }
 
   // ── Contender quadrant: offense vs defense, every team as its logo ──
+  // ── video zone tour (Dec 12 2026, owner: "realms of areas … a contender trapezoid that then disappears to a different one") ──
+  // A zone = half-planes in DATA units ([a,b,c] keeps a·x + b·y ≤ c), clipped to the plot window. Each zone becomes one
+  // video scene: everything outside is washed back, the zone fills + outlines in, and a chip names it with its team count.
+  function clipHalf(poly,h){ var out=[]; for(var i=0;i<poly.length;i++){ var A=poly[i], Bp=poly[(i+1)%poly.length], fa=h[0]*A[0]+h[1]*A[1]-h[2], fb=h[0]*Bp[0]+h[1]*Bp[1]-h[2];
+      if(fa<=0) out.push(A); if((fa<0)!==(fb<0)&&fa!==fb){ var t=fa/(fa-fb); out.push([A[0]+(Bp[0]-A[0])*t,A[1]+(Bp[1]-A[1])*t]); } } return out; }
+  function zoneScenes(zones,u){ var pl=PLOT; if(!pl) return [];
+    return zones.map(function(z){
+      var poly=[[pl.x0,pl.y0],[pl.x1,pl.y0],[pl.x1,pl.y1],[pl.x0,pl.y1]]; z.half.forEach(function(h){ poly=clipHalf(poly,h); });
+      if(poly.length<3) return null;
+      var cp=poly.map(function(q){ return [pl.X(q[0]),pl.Y(q[1])]; }), inZone=pl.pts.filter(function(p){ return z.half.every(function(h){ return h[0]*p.x+h[1]*p.y<=h[2]+1e-9; }); });
+      var cx=0, cy=0; cp.forEach(function(q){ cx+=q[0]; cy+=q[1]; }); cx/=cp.length; cy/=cp.length;
+      var sub=(z.sub?z.sub+' · ':'')+inZone.length+' team'+(inZone.length===1?'':'s');
+      return { hold:z.hold||1.8, draw:function(c,a,lt){
+        var sc=.94+.06*a, path=function(){ c.beginPath(); cp.forEach(function(q,i){ var X2=cx+(q[0]-cx)*sc, Y2=cy+(q[1]-cy)*sc; i?c.lineTo(X2,Y2):c.moveTo(X2,Y2); }); c.closePath(); };
+        // wash everything else in the plot back
+        c.save(); c.beginPath(); c.rect(pl.L,pl.T,pl.R-pl.L,pl.B-pl.T); cp.forEach(function(q,i){ i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]); }); c.closePath();
+        c.globalAlpha=.74*a; c.fillStyle=P.bg; c.fill('evenodd'); c.restore();
+        c.save(); path(); c.globalAlpha=.13*a; c.fillStyle=z.color||P.acc; c.fill(); c.globalAlpha=a; c.lineWidth=Math.max(2,3.5*u); c.strokeStyle=z.color||P.acc; c.lineJoin='round'; c.stroke(); c.restore();
+        // name chip in the emptiest plot corner (the one farthest from the zone)
+        var cs=[[pl.L+18*u,pl.T+18*u,'left','top'],[pl.R-18*u,pl.T+18*u,'right','top'],[pl.L+18*u,pl.B-18*u,'left','bottom'],[pl.R-18*u,pl.B-18*u,'right','bottom']]
+          .sort(function(p1,p2){ return Math.hypot(p2[0]-cx,p2[1]-cy)-Math.hypot(p1[0]-cx,p1[1]-cy); })[0];
+        var f1=34*u, f2=17*u; c.font=font(800,f1,'cond'); var w1=c.measureText(z.name.toUpperCase()).width; c.font=font(700,f2); var w2=c.measureText(sub).width;
+        var bw=Math.max(w1,w2)+36*u, bh=f1+f2+34*u, bx=cs[2]==='left'?cs[0]:cs[0]-bw, by=cs[3]==='top'?cs[1]:cs[1]-bh, rise=(1-a)*14*u;
+        c.save(); c.globalAlpha=a; c.translate(0,rise); c.fillStyle=P.text; c.fillRect(bx,by,bw,bh); c.fillStyle=z.color||P.acc; c.fillRect(bx,by,6*u,bh);
+        c.textAlign='left'; c.textBaseline='top'; c.font=font(800,f1,'cond'); c.fillStyle=P.bg; c.fillText(z.name.toUpperCase(),bx+20*u,by+12*u);
+        c.font=font(700,f2); c.globalAlpha=a*.8; c.fillText(sub,bx+20*u,by+18*u+f1); c.restore();
+      } };
+    }).filter(Boolean); }
+
   T.quad={
-    defaults:function(){ return { src:'proj', conf:'', n:40, title:'Who’s Built Like a Contender?', subtitle:SEASON+' projected offense vs. defense', note:'Points per 100 possessions · lines = group median', labels:12 }; },
+    defaults:function(){ return { src:'proj', conf:'', n:40, title:'Who’s Built Like a Contender?', subtitle:SEASON+' projected offense vs. defense', note:'Points per 100 possessions · lines = group median', labels:12, tour:true }; },
     load:async function(d){ d.title=d.title||this.defaults().title; },
     editor:function(d){
       return '<h3>Data</h3><div class="two"><div><label class="f">Season</label><select data-k="src"><option value="proj"'+(d.src==='proj'?' selected':'')+'>2026-27 projected</option><option value="last"'+(d.src==='last'?' selected':'')+'>2025-26 actual</option></select></div>'+
         '<div><label class="f">Teams (top N)</label><input data-k="n" type="number" min="5" max="120" value="'+d.n+'"></div></div>'+
         scopeUI(d,{ hl:true, hint:'The highlighted team is ringed and labelled, and added if it’s outside the top N or the conference.' })+
-        '<label class="f">Name labels (top N)</label><input data-k="labels" type="number" min="0" max="60" value="'+d.labels+'">'+textEditor(d);
+        '<label class="f">Name labels (top N)</label><input data-k="labels" type="number" min="0" max="60" value="'+d.labels+'">'+
+        '<label class="chk"><input type="checkbox" data-k="tour"'+(d.tour!==false?' checked':'')+'> Video: tour the zones (contenders → knocking on the door → offense-first → defense-first)</label>'+textEditor(d);
     },
     draw:async function(d,W,H,u,pad){
       bg(W,H); var rs=await ratings(), pts=[];
@@ -704,6 +736,17 @@
       if(!pts.length){ txt('No teams for that filter',W/2,H/2,{ px:26*u,c:P.mut,al:'center' }); return ''; }
       await scatter(W,H,u,pad,y0,fTop,{ pts:pts, xLabel:'OFFENSE →  (POINTS SCORED / 100)', yLabel:'DEFENSE →  (POINTS ALLOWED / 100, BETTER = UP)', yInvert:true,
         corners:['Defense-first','Elite both ends','Below median both ends','Offense-first'] });
+      if(d.tour!==false&&PLOT&&pts.length>=8){
+        // contender line = net rating (offense − defense) of the 8th-best team on the chart, rounded down: the elite-both-ends
+        // corner above it is the "title contender" trapezoid; the rest of that corner is knocking on the door
+        var nets=pts.map(function(p){ return p.x-p.y; }).sort(function(a,b){ return b-a; }), cut=Math.floor(nets[Math.min(7,nets.length-1)]), mx=PLOT.mx, my=PLOT.my;
+        SCENES=zoneScenes([
+          { name:'Title contenders', sub:'Top half both ends, net +'+cut+' or better', half:[[-1,0,-mx],[0,1,my],[-1,1,-cut]] },
+          { name:'Knocking on the door', sub:'Top half both ends, not there yet', half:[[-1,0,-mx],[0,1,my],[1,-1,cut]] },
+          { name:'Offense-first', sub:'Top-half offense, bottom-half defense', half:[[-1,0,-mx],[0,-1,-my]], color:'#2F7FC1' },
+          { name:'Defense-first', sub:'Top-half defense, bottom-half offense', half:[[1,0,mx],[0,1,my]], color:'#2E9A62' }
+        ],u);
+      }
       var both=pts.filter(function(p){ return p.x>pts.map(function(q){ return q.x; }).sort(function(a,b){ return a-b; })[Math.floor(pts.length/2)]; });
       return d.title+'\n\n'+d.subtitle+'. Top-right = elite on both ends.\n\n'+SITE+'\n\n#CollegeBasketball #CBB #Analytics';
     }
@@ -1501,7 +1544,7 @@
     y+=lh*r.lines.length+4*u;
     if(sub&&!LK.hideSub){ var sp=25*u*Math.max(.8,Math.min(1.25,ts)); txt(sub,pad,y+sp*.64,{ w:600,px:sp,serif:'barlow',c:P.mut,max:maxW }); y+=sp*1.44; }
     return y+18*u; }
-  var LK={}, BRANDED=false, PG=0, PGN=1;   // PG = page being drawn (0-based), PGN = page count (multi-page graphics)
+  var LK={}, BRANDED=false, PG=0, PGN=1, SCENES=[], PLOT=null;   // SCENES = a template's extra video beats; PLOT = the last scatter's mapping   // PG = page being drawn (0-based), PGN = page count (multi-page graphics)
   var RAMPS={ pct:['Purple → yellow',null], heat:['Red → green',null], blue:['Blue',[[232,240,252],[130,175,232],[28,78,168]]], gold:['Gold',[[255,244,214],[248,200,90],[214,128,10]]], mono:['Grey',[[238,238,238],[170,170,170],[70,70,70]]] };
   function rampOf(def){ var k=LK.ramp; if(k==='none') return null; return k==='pct'?PCT_RAMP:k==='heat'?HEAT_RAMP:(RAMPS[k]&&RAMPS[k][1])||def; }
   function F(){ return (+LK.fscale||100)/100; }
@@ -2878,11 +2921,11 @@
     var R=rec&&window.TDC_ANIM?TDC_ANIM.record(ctx):null; if(R) ctx=R.ctx;   // video: every canvas call is also written down
     var u=Math.min(W,H)/1080, pad=Math.round(56*u);
     await Promise.all(['800 40px "Playfair Display"','800 40px "Barlow Condensed"','900 40px Barlow','800 40px Barlow','700 40px Barlow','600 40px Barlow','500 40px Barlow','900 20px Inter','800 20px Inter','700 20px Inter','600 20px Inter','500 20px Inter'].map(function(f){ return document.fonts.load(f).catch(function(){}); }));
-    LK=doc(); BRANDED=false; var t=T[S.tpl];
+    LK=doc(); BRANDED=false; SCENES=[]; PLOT=null; var t=T[S.tpl];
     PGN=t.pages?Math.max(1,+t.pages(doc(),W,H,u,pad)||1):1; PG=Math.max(0,Math.min(+pg||0,PGN-1));
     var cap=await t.draw(doc(),W,H,u,pad);
     if(S.brandLogo!==false&&!t.ownBrand&&!BRANDED) brandMark(W-pad*.45-brandSize(u),pad*.45,brandSize(u));   // top right, as on the sheet titles
-    return { c:off, cap:cap, pg:PG, n:PGN, ops:R&&R.ops, W:W, H:H };
+    return { c:off, cap:cap, pg:PG, n:PGN, ops:R&&R.ops, W:W, H:H, scenes:SCENES };
   }
   async function render(){
     if(window.TDC_ANIM) TDC_ANIM.stop();
@@ -2977,7 +3020,7 @@
     }catch(e){ if(e.name!=='AbortError') status('Share failed: '+e.message,true); } };
   // ── video (Dec 11 2026): the same graphic, animated — rows build top to bottom, bars wipe in, numbers count up ──
   S.vidLen=S.vidLen||7; $('vidLen').value=String(S.vidLen); $('vidLen').onchange=function(){ S.vidLen=+this.value; save(); };
-  async function animPlan(){ var f=await frame(S.page||0,true); return TDC_ANIM.plan(f.ops,f.W,f.H); }
+  async function animPlan(){ var f=await frame(S.page||0,true); return TDC_ANIM.plan(f.ops,f.W,f.H,{ scenes:f.scenes }); }
   function vname(ext){ return 'tdc-'+S.tpl+'-'+S.size+'-'+new Date().toISOString().slice(0,10)+(PGN>1?'-p'+((S.page||0)+1):'')+'.'+ext; }
   var vidOn=false;
   async function animate(rec){
