@@ -39,7 +39,7 @@
   // dry run: where does every draw land, and when should it come in
   function plan(ops, W, H, o){
     o = o || {};
-    var spread = o.spread || 1.5, dur = o.dur || .5, lead = o.lead || .2;
+    var spread = o.spread || 2.2, dur = o.dur || .7, lead = o.lead || .3;   // slower build (owner, Dec 12)
     var c = document.createElement('canvas'); c.width = W; c.height = H; var x = c.getContext('2d');
     var bb = null, items = [];
     function add(px, py){ var m = x.getTransform(), X = m.a*px + m.c*py + m.e, Y = m.b*px + m.d*py + m.f;
@@ -85,7 +85,7 @@
     });
     // scenes (a template's own extra beats, e.g. the quadrant's zone tour): one after another once the graphic has built
     var scenes = (o.scenes || []).slice(), at = last + .5;
-    scenes.forEach(function(sc){ sc.t0 = at; sc.din = sc.din || .45; sc.hold = sc.hold || 1.7; sc.dout = sc.dout || .45; at += sc.din + sc.hold + sc.dout + .12; });
+    scenes.forEach(function(sc){ sc.t0 = at; sc.din = sc.din || .45; sc.hold = sc.hold || 1.7; sc.dout = sc.dout || .45; at += sc.din + sc.hold + sc.dout + (sc.gap != null ? sc.gap : .12); });
     if(scenes.length) last = at;
     return { ops: ops, items: items, W: W, H: H, end: last, scenes: scenes };
   }
