@@ -402,7 +402,7 @@
     const c=counts(t.id);
     return `<div class="bar"><span>Active <b>${c.active}/${SET.roster}</b></span><span>IR <b>${c.ir}/${SET.max_ir}</b></span><span>PGs <b>${c.pg}/${SET.max_pg}</b></span><span>Pickups left <b>${SET.pickups-c.used}/${SET.pickups}</b></span>
       <span class="sp"></span>${canPlayers()?'<a class="btn sm" href="#/players">Add a player</a>':''}<button class="btn sm ghost" id="outBtn">Use a different code</button></div>
-      <p class="cl-note">Every move is a request: pickups, drops and IR go to the commissioner; trades go to the other team, then the commissioner. Approved moves take effect the next day (ET).</p>
+      <p class="cl-note">Every move is a request: pickups, drops and IR go to the commissioner; trades go to the other team, then the commissioner. Approved pickups, drops and IR count from the day after you sent the request (ET); trades from the day after approval.</p>
       <div id="reqBox">${requestsHTML()}</div>
       <details class="ps" id="pkD"><summary><b>Request a pickup</b><span class="nx">${SET.pickups-c.used} left</span></summary><div class="form">
         <div class="pick"><div><div class="cl-note" style="margin:0 0 4px">Free agent</div>${faPickerHTML('pk')}</div>
@@ -504,6 +504,11 @@
       (p.add?` · ${esc(tName(r.from_team))} adds ${esc(p.add_name)}`:'')+((p.drops||[]).length?` · ${esc(tName(r.from_team))} drops ${names(p.drops)}`:'')+
       ((p.pdrops||[]).length?` · ${esc(tName(r.to_team))} drops ${names(p.pdrops)}`:'');
   }
+  // an approved pickup, drop or IR is dated the day it was SENT (ET), however late it's approved (owner, Dec 15 2026): that
+  // day's games stay as they were, the change counts from the next day. A trade needs the other team's yes first, and that
+  // day isn't recorded, so it starts the day after approval. cl_decide's p_date: fantasy_cl_v7_dated_approval.sql.
+  const sentET=r=>r.kind==='trade'?null:new Date(r.created_at).toLocaleDateString('en-CA',{timeZone:'America/New_York'});
+  const dayAfter=d=>{ const x=new Date(d+'T12:00:00Z'); x.setUTCDate(x.getUTCDate()+1); return x.toISOString().slice(0,10); };
   const when=r=>new Date(r.created_at).toLocaleDateString('en-US',{month:'numeric',day:'numeric',timeZone:'America/New_York'});
   function requestsHTML(){
     if(!ME) return '';
@@ -516,7 +521,7 @@
         return `<div class="req">${reqText(r)}<div class="st">from ${esc(tName(r.from_team))} · ${when(r)}${act>SET.roster?` · you'd be at ${act} active: pick ${act-SET.roster} to drop`:''}</div>
         ${act>SET.roster?`<div style="margin-top:6px">${myOpen.filter(s=>!(p.get||[]).map(Number).includes(s.id)).map(s=>`<label class="ck"><input type="checkbox" data-pd="${r.id}" value="${s.id}"> ${esc(s.name)}</label>`).join('')}</div>`:''}
         <div class="row"><button class="btn sm" data-acc="${r.id}">Accept</button><button class="btn sm ghost" data-dec="${r.id}">Decline</button></div></div>`; })+
-      box('Commissioner queue',queue,r=>`<div class="req">${reqText(r)}<div class="st">sent ${when(r)}${r.kind==='trade'?' · accepted by '+esc(tName(r.to_team)):''}</div>
+      box('Commissioner queue',queue,r=>`<div class="req">${reqText(r)}<div class="st">sent ${when(r)}${r.kind==='trade'?' · accepted by '+esc(tName(r.to_team))+' · starts the day after you approve':' · takes effect '+md(dayAfter(sentET(r)))}</div>
         <div class="row"><button class="btn sm" data-apv="${r.id}">Approve</button><button class="btn sm ghost" data-den="${r.id}">Decline</button></div></div>`)+
       box('Your requests',mine,r=>`<div class="req">${reqText(r)}<div class="st">${when(r)} · <b>${STATUS[r.status]||r.status}</b>${r.eff?' · from '+md(r.eff):''}${r.note?' · '+esc(r.note):''}</div>
         ${['partner','commish'].includes(r.status)&&r.from_team===ME.id?`<div class="row"><button class="btn sm ghost" data-can="${r.id}">Cancel</button></div>`:''}</div>`);
@@ -545,7 +550,8 @@
         run(b,()=>rpc('cl_respond',{p_req:id,p_accept:true,p_drops:drops}),'Accepted — sent to the commissioner.'); }
       if(b.dataset.dec) run(b,()=>rpc('cl_respond',{p_req:+b.dataset.dec,p_accept:false}),'Trade declined.');
       if(b.dataset.can) run(b,()=>rpc('cl_cancel',{p_req:+b.dataset.can}),'Request canceled.');
-      if(b.dataset.apv) run(b,()=>rpc('cl_decide',{p_req:+b.dataset.apv,p_approve:true}),r=>r&&r.status==='failed'?'Could not go through: '+r.note:'Approved — takes effect tomorrow.');
+      if(b.dataset.apv) { const q=REQS.find(x=>x.id===+b.dataset.apv), d=q&&sentET(q);
+        run(b,()=>rpc('cl_decide',Object.assign({p_req:+b.dataset.apv,p_approve:true},d?{p_date:d}:{})),r=>r&&r.status==='failed'?'Could not go through: '+r.note:'Approved — takes effect '+(r&&r.eff?md(r.eff):'tomorrow')+'.'); }
       if(b.dataset.den){ const note=prompt('Reason (optional)')||''; run(b,()=>rpc('cl_decide',{p_req:+b.dataset.den,p_approve:false,p_note:note}),'Declined.'); }
     });
     document.getElementById('pkD').addEventListener('toggle',function(){ if(this.open) wireFA('pk'); },{once:true});
@@ -664,7 +670,7 @@
       <p><b>Teams.</b> 12 teams, two divisions of 6. Drafted in person: $200, 12 players, Big Ten / SEC / ACC / Big 12 / Big East only.</p>
       <p><b>Scoring.</b> Total points, rebounds and assists, counting only each school's 22 counted games (18 conference + 4 non-conference, the league schedule). Standings are roto: in each category the best team in the division gets 6 points, the worst 1; ties share.</p>
       <p><b>Roster.</b> ${SET.roster} active players, up to ${SET.max_ir} on IR (IR players don't score and don't use an active spot), at most ${SET.max_pg} point guards from the league PG list. A point guard on IR doesn't count, but he counts again when he comes off IR, so a team has to be back under the limit before he's activated.</p>
-      <p><b>Moves.</b> ${SET.pickups} pickups per team for the season; drops are free. Every move is a request: pickups, drops and IR go to the commissioner; a trade goes to the other team, then the commissioner (it can include a pickup and drops). Approved moves take effect the next day (ET). A player's stats stay with the team that had him when he scored them.</p>
+      <p><b>Moves.</b> ${SET.pickups} pickups per team for the season; drops are free. Every move is a request: pickups, drops and IR go to the commissioner; a trade goes to the other team, then the commissioner (it can include a pickup and drops). Approved pickups, drops and IR moves count from the day after the request was sent (ET), however long approval takes; trades count from the day after approval. A player's stats stay with the team that had him when he scored them.</p>
       <p><b>Playoffs.</b> Top 3 in each division. The #1 seed gets a bye; #2 plays #3; the winner plays #1; the two division champions meet in the final.</p>
       <p><b>Updates.</b> Box scores load three times a day (about 10:30 pm, 1:15 am and noon ET), so standings move the night games end. Regular season ends ${md(SET.reg_end)}.</p></div>`);
   }
