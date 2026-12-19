@@ -81,20 +81,19 @@
   .ltc-ld .sheet tbody td{padding:9px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .ltc-ld .sheet td.k{text-align:center;color:var(--text3);font-weight:800;font-size:10px;letter-spacing:.08em;background:var(--bg2);}
   .ltc-ld .sheet td a{color:var(--text);font-weight:700;text-decoration:none;} .ltc-ld .sheet td a:hover{text-decoration:underline;}
-  .ltc-ld .sheet td b{font-size:14px;font-weight:800;margin-left:6px;font-variant-numeric:tabular-nums;}
+  .ltc-ld .sheet td b{font-size:14px;font-weight:800;font-variant-numeric:tabular-nums;}
   .ltc-ld .sheet td small{color:var(--text3);font-weight:500;font-size:11px;margin-left:6px;}
   .ltc-ld .sh{display:none;}
-  .ltc-ld .sheet tbody tr td.ba,.ltc-ld .sheet tbody tr td.bh{--tint:color-mix(in srgb,var(--bc,#888) 12%,transparent);--edge:color-mix(in srgb,var(--bc,#888) 70%,transparent);}
-  .ltc-ld .sheet tbody tr td.ba{background:linear-gradient(to left,var(--tint) var(--w),transparent var(--w));box-shadow:inset -3px 0 0 var(--edge);}
-  .ltc-ld .sheet tbody tr td.bh{background:linear-gradient(to right,var(--tint) var(--w),transparent var(--w));box-shadow:inset 3px 0 0 var(--edge);}
-  .ltc-ld .sheet tbody tr td.top{--tint:color-mix(in srgb,var(--bc,#888) 20%,transparent);}
-  .ltc-ld .sheet tbody tr:hover td.ba,.ltc-ld .sheet tbody tr:hover td.bh{filter:brightness(.98);}
-  html[data-theme="dark"] .ltc-ld .sheet tbody tr td.ba,html[data-theme="dark"] .ltc-ld .sheet tbody tr td.bh{--tint:color-mix(in srgb,var(--bc,#888) 20%,transparent);--edge:var(--bc,#888);}
-  html[data-theme="dark"] .ltc-ld .sheet tbody tr td.top{--tint:color-mix(in srgb,var(--bc,#888) 32%,transparent);}
+  .ltc-ld .sheet tbody td .c2{display:flex;align-items:center;gap:8px;min-width:0;}
+  .ltc-ld .sheet tbody td.r .c2{flex-direction:row-reverse;}
+  .ltc-ld .c2 .nm{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .ltc-ld .sheet tbody td.r .nm{text-align:right;}
+  .ltc-ld .sheet td .c2 b.n{flex:none;margin:0;min-width:34px;padding:3px 7px;border-radius:6px;text-align:center;background:var(--bg2);border:1px solid var(--border2);color:var(--text);}
+  .ltc-ld .sheet td.top .c2 b.n{background:var(--text);border-color:var(--text);color:var(--bg);}
   .ltc-note{font-size:11.5px;color:var(--text3);padding:8px 16px;border-top:1px solid var(--border);}
   @media(max-width:760px){ .ltc-b{grid-template-columns:minmax(0,1fr);} .ltc-sb{border-right:0;border-bottom:1px solid var(--border);padding:12px 14px;} .ltc-ld{padding:12px;}
     .ltc-r b{font-size:26px;} .ltc-h{padding:8px 12px;} .ltc-ld .sheet td small{display:none;} .ltc-ld .sheet tbody td{padding:8px 6px;font-size:12px;}
-    .ltc-ld .sheet td.k{font-size:9.5px;letter-spacing:.04em;padding-left:2px;padding-right:2px;} .ltc-ld .fl{display:none;} .ltc-ld .sh{display:inline;} .ltc-ld .sheet thead th{padding-left:6px;padding-right:6px;} .ltc-ld .sheet td b{margin-left:4px;font-size:13px;} }
+    .ltc-ld .sheet td.k{font-size:9.5px;letter-spacing:.04em;padding-left:2px;padding-right:2px;} .ltc-ld .fl{display:none;} .ltc-ld .sh{display:inline;} .ltc-ld .sheet thead th{padding-left:6px;padding-right:6px;} .ltc-ld .sheet td b{font-size:13px;} .ltc-ld .sheet td .c2 b.n{min-width:28px;padding:2px 5px;} .ltc-ld .c2{gap:6px;} }
   /* card version (tdc-gamehead.js): the header card on top, the top scorers as its lower half — one box, two columns
      that sit under each team's half */
   .lpl.lpl-gh{border:0;padding:0;background:none;}
@@ -275,7 +274,7 @@
         const L = sx.labels || [], ix = k => L.indexOf(k), rows = (sx.athletes || []).filter(a => (a.stats || []).length);
         const best = k => rows.slice().sort((x, y) => (+y.stats[ix(k)] || 0) - (+x.stats[ix(k)] || 0))[0];
         const cell = (k, fg) => { const a = best(k), v = a ? +a.stats[ix(k)] || 0 : 0; if (!(v > 0)) return { h: '<span style="color:var(--text3)">—</span>', v: 0 };
-          return { v, h: `<a href="player.html?espn=${esc(a.athlete.id)}">${esc(a.athlete.shortName || a.athlete.displayName)}</a><b>${esc(a.stats[ix(k)])}</b>` + (fg && ix('FG') >= 0 ? `<small>${esc(a.stats[ix('FG')])} FG</small>` : '') }; };
+          return { v, h: `<span class="nm"><a href="player.html?espn=${esc(a.athlete.id)}">${esc(a.athlete.shortName || a.athlete.displayName)}</a>` + (fg && ix('FG') >= 0 ? `<small>${esc(a.stats[ix('FG')])} FG</small>` : '') + `</span><b class="n">${esc(a.stats[ix(k)])}</b>` }; };
         return { pts: cell('PTS', 1), reb: cell('REB'), ast: cell('AST') };
       };
       const LA = lead(String(A.team.id)), LH = lead(String(H.team.id));
@@ -283,11 +282,11 @@
       const leaders = LA || LH ? `<div class="ltc-ld"><div class="sheet-wrap"><table class="sheet dense" data-nobio><colgroup><col style="width:42%"><col style="width:16%"><col style="width:42%"></colgroup>` +
         `<thead><tr><th class="l tm" style="--bc:${col(A)}"><i></i>${nm(A)}</th><th class="c"><span class="fl">${live ? 'Leaders so far' : 'Game leaders'}</span><span class="sh">Top</span></th><th class="tm" style="--bc:${col(H)}">${nm(H)}<i style="margin:0 0 0 6px"></i></th></tr></thead><tbody>` +
         [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists']].map(([k, l]) => {
-          // behind each number: a bar in that team's colour, sized against the better of the two and growing out from the
-          // middle column, so each row reads as a head-to-head (owner, Dec 2026: "something behind the stats to split it up")
+          // numbers sit next to the middle column on a neutral chip; the better of the two gets the dark chip
+          // (owner, Dec 2026: no team-colour bars — "numbers near the middle and something under them")
           const a = LA ? LA[k] : { h: '', v: 0 }, h = LH ? LH[k] : { h: '', v: 0 }, mx = Math.max(a.v, h.v) || 1;
-          const td = (c, t, cls) => `<td class="${cls}${c.v && c.v >= mx ? ' top' : ''}" style="--bc:${col(t)};--w:${Math.round(100 * c.v / mx)}%">${c.h}</td>`;
-          return `<tr>${td(a, A, 'l ba')}<td class="k"><span class="fl">${l.toUpperCase()}</span><span class="sh">${k.toUpperCase()}</span></td>${td(h, H, 'bh')}</tr>`; }).join('') +
+          const td = (c, cls) => `<td class="${cls}${c.v && c.v >= mx && a.v !== h.v ? ' top' : ''}"><div class="c2">${c.h}</div></td>`;
+          return `<tr>${td(a, 'l')}<td class="k"><span class="fl">${l.toUpperCase()}</span><span class="sh">${k.toUpperCase()}</span></td>${td(h, 'r')}</tr>`; }).join('') +
         `</tbody></table></div></div>` : '';
       host.innerHTML = `<div class="ltc" data-nobio>${head}<div class="ltc-b"><div class="ltc-sb">${row(A)}${row(H)}</div>${leaders}</div>${live ? '<div class="ltc-note">Updates every 20 seconds.</div>' : ''}</div>`;
       return live ? 20000 : 0;
