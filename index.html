@@ -16,7 +16,7 @@
   <script src="tdc-freshman.js?v=pub37"></script>
   <script src="tdc-injury.js?v=5"></script>
   <script src="tdc-reallines.js?v=8"></script>
-  <script src="tdc-glide.js?v=3" defer></script>
+  <script src="tdc-glide.js?v=4" defer></script>
   <script src="tdc-searchx.js?v=2" defer></script>
   <script src="tdc-projgrade.js?v=disp1"></script>
   <script src="tdc-rating.js?v=fast1"></script>
@@ -2131,8 +2131,9 @@ function setConf(conf,btn){
   confFilter=conf;
   document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active');
-  applyFilters(true); // animated on user click
-  renderShowcase();   // re-scope Top Players to the selected conference
+  // let the pill glide (tdc-glide.js) start before the table re-renders: a same-tick rebuild blocks the page long
+  // enough that the slide finished "behind" it and looked like a jump
+  setTimeout(()=>{ applyFilters(true); renderShowcase(); }, 40);
 }
 
 // Unified sort state — driven by both the dropdown and clickable column headers.
