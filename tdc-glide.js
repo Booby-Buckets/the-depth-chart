@@ -30,17 +30,24 @@
   function items(row) { return Array.prototype.filter.call(row.children, function (c) { return !c.classList.contains('tdc-gp') && /^(BUTTON|A|LABEL|SPAN|DIV|LI)$/.test(c.tagName); }); }
   function chosen(row) { var it = items(row); for (var i = 0; i < it.length; i++) if (it[i].matches(ON)) return it[i]; return null; }
 
-  // the chosen item's own look, read with the glide class off so its real background shows
+  // Items go see-through so the pill shows behind them. Inline !important, because pages style these buttons with
+  // "#id .btn … !important" (the index conference row did), which beats any stylesheet rule and hid the pill.
+  function clear(row) { items(row).forEach(function (c) { c.style.setProperty('background-color', 'transparent', 'important'); c.style.setProperty('background-image', 'none', 'important'); }); }
+  // the chosen item's own look, read with the glide class and the inline clear off so its real background shows
   function look(row, el) {
-    row.classList.remove('tdc-glide');
+    // transition off while reading: the buttons' own "background .18s" would otherwise hand back the half-faded value
+    var tr = el.style.transition; el.style.setProperty('transition', 'none', 'important');
+    row.classList.remove('tdc-glide'); el.style.removeProperty('background-color'); el.style.removeProperty('background-image');
     var cs = getComputedStyle(el), o = { bg: cs.backgroundColor, img: cs.backgroundImage, r: cs.borderRadius, sh: cs.boxShadow, bc: cs.borderTopColor, bw: cs.borderTopWidth };
-    row.classList.add('tdc-glide');
+    row.classList.add('tdc-glide'); clear(row);
+    void el.offsetWidth; el.style.removeProperty('transition'); if (tr) el.style.transition = tr;
     return o;
   }
 
   function place(row, instant) {
     var el = chosen(row), pill = row.querySelector(':scope>.tdc-gp');
     if (!el || !el.offsetWidth) { if (pill) pill.style.opacity = '0'; return; }
+    clear(row);
     if (!pill) {
       pill = document.createElement('span'); pill.className = 'tdc-gp still'; pill.setAttribute('aria-hidden', 'true');
       row.insertBefore(pill, row.firstChild);
