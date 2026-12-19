@@ -52,7 +52,49 @@
   .lpl-bm a{font-size:11.5px;font-weight:700;color:var(--accent);text-decoration:none;white-space:nowrap;}
   .lpl-tops h4{display:flex;align-items:center;gap:6px;} .lpl-tops h4 i{width:8px;height:8px;border-radius:50%;background:var(--bc,#888);display:inline-block;}
   .lpl-tops a{text-decoration:none;}
-  .lpl-wrap{max-width:1400px;margin:0 auto;padding:0 64px;}
+  .lpl-wrap{max-width:none;margin:0;padding:0 max(var(--tdc-gut,64px), calc((100% - var(--tdc-col,1400px)) / 2));}
+  /* team page card (Dec 2026, owner disliked the big two-half scoreboard): one slim box — a two-row scoreboard on the
+     left, each team's top four as a small sheet on the right. Team colour is only the thin bar beside each row. */
+  .ltc{border:1px solid var(--border2);border-radius:12px;background:var(--bg);margin:14px 0 6px;font-family:'Inter',system-ui,sans-serif;overflow:hidden;box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px -10px rgba(0,0,0,.18);}
+  .ltc-h{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid var(--border);background:var(--bg2);font-size:12px;color:var(--text3);font-weight:600;}
+  .ltc-h .st{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--text);}
+  .ltc-h .st.lv{color:var(--red,#c0392b);} .ltc-h .st.lv i{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px;animation:lplp 1.6s infinite;}
+  .ltc-h a{margin-left:auto;color:var(--accent);font-weight:700;text-decoration:none;}
+  /* body: the score on the left, a divider, then the game-leaders sheet (owner picked mockup C, Dec 2026, and wanted the
+     table clearly set apart from the page: the card frame + shadow, the sheet's own grid and shaded header) */
+  .ltc-b{display:grid;grid-template-columns:minmax(230px,300px) minmax(0,1fr);}
+  .ltc-sb{display:flex;flex-direction:column;justify-content:center;gap:10px;padding:16px 18px;border-right:1px solid var(--border);}
+  .ltc-r{display:grid;grid-template-columns:4px 30px minmax(0,1fr) auto;align-items:center;gap:10px;}
+  .ltc-r>i{align-self:stretch;border-radius:2px;background:var(--bc,#888);}
+  .ltc-r img{width:30px;height:30px;object-fit:contain;}
+  .ltc-r .nm{min-width:0;display:flex;flex-direction:column;}
+  .ltc-r .nm a{font-size:15px;font-weight:800;color:var(--text);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ltc-r .nm span{font-size:11.5px;color:var(--text3);font-weight:600;font-variant-numeric:tabular-nums;}
+  .ltc-r b{font-size:30px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;color:var(--text);}
+  .ltc-r.lose b,.ltc-r.lose .nm a{color:var(--text3);} .ltc-r.lose b{font-weight:700;}
+  .ltc-ld{padding:14px 16px;background:var(--bg2);min-width:0;}
+  .ltc-ld .sheet-wrap{max-height:none;background:var(--bg);border-color:var(--border2);}
+  .ltc-ld .sheet{width:100%;table-layout:fixed;}
+  .ltc-ld .sheet thead th{background:var(--bg3,var(--bg2));color:var(--text2);}
+  .ltc-ld .sheet thead th.tm{font-size:10px;}
+  .ltc-ld .sheet thead th.tm i{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--bc,#888);margin-right:6px;vertical-align:0;}
+  .ltc-ld .sheet tbody td{padding:9px 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ltc-ld .sheet td.k{text-align:center;color:var(--text3);font-weight:800;font-size:10px;letter-spacing:.08em;background:var(--bg2);}
+  .ltc-ld .sheet td a{color:var(--text);font-weight:700;text-decoration:none;} .ltc-ld .sheet td a:hover{text-decoration:underline;}
+  .ltc-ld .sheet td b{font-size:14px;font-weight:800;margin-left:6px;font-variant-numeric:tabular-nums;}
+  .ltc-ld .sheet td small{color:var(--text3);font-weight:500;font-size:11px;margin-left:6px;}
+  .ltc-ld .sh{display:none;}
+  .ltc-ld .sheet tbody tr td.ba,.ltc-ld .sheet tbody tr td.bh{--tint:color-mix(in srgb,var(--bc,#888) 12%,transparent);--edge:color-mix(in srgb,var(--bc,#888) 70%,transparent);}
+  .ltc-ld .sheet tbody tr td.ba{background:linear-gradient(to left,var(--tint) var(--w),transparent var(--w));box-shadow:inset -3px 0 0 var(--edge);}
+  .ltc-ld .sheet tbody tr td.bh{background:linear-gradient(to right,var(--tint) var(--w),transparent var(--w));box-shadow:inset 3px 0 0 var(--edge);}
+  .ltc-ld .sheet tbody tr td.top{--tint:color-mix(in srgb,var(--bc,#888) 20%,transparent);}
+  .ltc-ld .sheet tbody tr:hover td.ba,.ltc-ld .sheet tbody tr:hover td.bh{filter:brightness(.98);}
+  html[data-theme="dark"] .ltc-ld .sheet tbody tr td.ba,html[data-theme="dark"] .ltc-ld .sheet tbody tr td.bh{--tint:color-mix(in srgb,var(--bc,#888) 20%,transparent);--edge:var(--bc,#888);}
+  html[data-theme="dark"] .ltc-ld .sheet tbody tr td.top{--tint:color-mix(in srgb,var(--bc,#888) 32%,transparent);}
+  .ltc-note{font-size:11.5px;color:var(--text3);padding:8px 16px;border-top:1px solid var(--border);}
+  @media(max-width:760px){ .ltc-b{grid-template-columns:minmax(0,1fr);} .ltc-sb{border-right:0;border-bottom:1px solid var(--border);padding:12px 14px;} .ltc-ld{padding:12px;}
+    .ltc-r b{font-size:26px;} .ltc-h{padding:8px 12px;} .ltc-ld .sheet td small{display:none;} .ltc-ld .sheet tbody td{padding:8px 6px;font-size:12px;}
+    .ltc-ld .sheet td.k{font-size:9.5px;letter-spacing:.04em;padding-left:2px;padding-right:2px;} .ltc-ld .fl{display:none;} .ltc-ld .sh{display:inline;} .ltc-ld .sheet thead th{padding-left:6px;padding-right:6px;} .ltc-ld .sheet td b{margin-left:4px;font-size:13px;} }
   /* card version (tdc-gamehead.js): the header card on top, the top scorers as its lower half — one box, two columns
      that sit under each team's half */
   .lpl.lpl-gh{border:0;padding:0;background:none;}
@@ -212,16 +254,43 @@
       if (!gm) { gm = await gameFor(teamId); if (!gm) { host.innerHTML = ''; return 0; } }
       const sum = await j(`${BASE}/summary?event=${gm.id}`);
       if (!sum) return 60000;
-      const h = header(sum, gm.id);
-      const cols = ((sum.boxscore && sum.boxscore.players) || []).slice().sort((x, y) => (h.order || []).indexOf(String(x.team.id)) - (h.order || []).indexOf(String(y.team.id))).map(tp => {
-        const sx = (tp.statistics || [])[0]; if (!sx) return '';
-        const L = sx.labels || [], ix = k => L.indexOf(k);
-        const rows = (sx.athletes || []).filter(a => (a.stats || []).length).map(a => ({ n: a.athlete.shortName || a.athlete.displayName, id: a.athlete.id, s: a.stats }))
-          .sort((x, y) => (+y.s[ix('PTS')] || 0) - (+x.s[ix('PTS')] || 0)).slice(0, 4);
-        return `<div><h4 style="--bc:${(h.cols && h.cols[String(tp.team.id)]) || '#888'}"><i></i>${esc(tp.team.displayName || tp.team.abbreviation)}</h4>${rows.map(r => `<div><a href="player.html?espn=${esc(r.id)}" style="color:inherit"><b>${esc(r.n)}</b></a> · ${esc(r.s[ix('PTS')])} pts, ${esc(r.s[ix('REB')])} reb, ${esc(r.s[ix('AST')])} ast · ${esc(r.s[ix('FG')])} FG</div>`).join('')}</div>`;
-      }).join('');
-      host.innerHTML = `<div class="lpl${h.live ? '' : ' fin'}${h.gh ? ' lpl-gh' : ''}">${h.html}${cols ? `<div class="lpl-tops">${cols}</div>` : ''}${h.live ? '<div class="lpl-note">Top scorers so far · updates every 20 seconds.</div>' : ''}</div>`;
-      return h.live ? 20000 : 0;
+      const c = sum.header.competitions[0], st = c.status.type, live = st.state === 'in', done = st.state === 'post';
+      const H = c.competitors.find(x => x.homeAway === 'home'), A = c.competitors.find(x => x.homeAway === 'away');
+      const logo = t => (t.team.logos && t.team.logos[0] && t.team.logos[0].href) || `https://a.espncdn.com/i/teamlogos/ncaa/500/${t.team.id}.png`;
+      const col = t => { const x = (t.team.color || '').replace('#', ''); return /^[0-9a-f]{6}$/i.test(x) ? '#' + x : '#777'; };
+      const rec = t => { const r = (t.record || []).find(x => x.type === 'total') || (t.record || [])[0]; return r ? (r.summary || r.displayValue || '') : ''; };
+      const rk = t => t.curatedRank && t.curatedRank.current && t.curatedRank.current < 26 ? '#' + t.curatedRank.current + ' ' : '';
+      const href = t => 'team.html?team=' + encodeURIComponent(t.team.location || t.team.displayName);
+      const pre = st.state === 'pre', lose = t => done && +t.score < +((t === H ? A : H).score);
+      const row = t => `<div class="ltc-r${lose(t) ? ' lose' : ''}" style="--bc:${col(t)}"><i></i><img src="${esc(logo(t))}" alt="" onerror="this.style.visibility='hidden'">` +
+        `<div class="nm"><a href="${href(t)}">${esc(rk(t) + (t.team.shortDisplayName || t.team.location))}</a><span>${esc(rec(t))}${t === H ? ' · home' : ''}</span></div><b>${pre ? '' : esc(t.score)}</b></div>`;
+      const when = c.date ? new Date(c.date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'America/New_York' }) : '';
+      const status = live ? (st.shortDetail || st.detail) : done ? 'Final' + (/OT/.test(st.shortDetail || '') ? ' / ' + st.shortDetail.split('/').pop().trim() : '') : (st.shortDetail || st.detail);
+      const head = `<div class="ltc-h"><span class="st${live ? ' lv' : ''}">${live ? '<i></i>' : ''}${esc(status)}</span>${when && !live ? `<span>${esc(when)}</span>` : ''}` +
+        `<a href="game.html?id=${esc(gm.id)}">${live ? 'Watch the game →' : 'Box score →'}</a></div>`;
+      // game leaders (points / rebounds / assists) for each side, away on the left like the score
+      const lead = tid => {
+        const tp = ((sum.boxscore && sum.boxscore.players) || []).find(x => String(x.team.id) === tid), sx = tp && (tp.statistics || [])[0];
+        if (!sx) return null;
+        const L = sx.labels || [], ix = k => L.indexOf(k), rows = (sx.athletes || []).filter(a => (a.stats || []).length);
+        const best = k => rows.slice().sort((x, y) => (+y.stats[ix(k)] || 0) - (+x.stats[ix(k)] || 0))[0];
+        const cell = (k, fg) => { const a = best(k), v = a ? +a.stats[ix(k)] || 0 : 0; if (!(v > 0)) return { h: '<span style="color:var(--text3)">—</span>', v: 0 };
+          return { v, h: `<a href="player.html?espn=${esc(a.athlete.id)}">${esc(a.athlete.shortName || a.athlete.displayName)}</a><b>${esc(a.stats[ix(k)])}</b>` + (fg && ix('FG') >= 0 ? `<small>${esc(a.stats[ix('FG')])} FG</small>` : '') }; };
+        return { pts: cell('PTS', 1), reb: cell('REB'), ast: cell('AST') };
+      };
+      const LA = lead(String(A.team.id)), LH = lead(String(H.team.id));
+      const nm = t => esc(t.team.shortDisplayName || t.team.location);
+      const leaders = LA || LH ? `<div class="ltc-ld"><div class="sheet-wrap"><table class="sheet dense" data-nobio><colgroup><col style="width:42%"><col style="width:16%"><col style="width:42%"></colgroup>` +
+        `<thead><tr><th class="l tm" style="--bc:${col(A)}"><i></i>${nm(A)}</th><th class="c"><span class="fl">${live ? 'Leaders so far' : 'Game leaders'}</span><span class="sh">Top</span></th><th class="tm" style="--bc:${col(H)}">${nm(H)}<i style="margin:0 0 0 6px"></i></th></tr></thead><tbody>` +
+        [['pts', 'Points'], ['reb', 'Rebounds'], ['ast', 'Assists']].map(([k, l]) => {
+          // behind each number: a bar in that team's colour, sized against the better of the two and growing out from the
+          // middle column, so each row reads as a head-to-head (owner, Dec 2026: "something behind the stats to split it up")
+          const a = LA ? LA[k] : { h: '', v: 0 }, h = LH ? LH[k] : { h: '', v: 0 }, mx = Math.max(a.v, h.v) || 1;
+          const td = (c, t, cls) => `<td class="${cls}${c.v && c.v >= mx ? ' top' : ''}" style="--bc:${col(t)};--w:${Math.round(100 * c.v / mx)}%">${c.h}</td>`;
+          return `<tr>${td(a, A, 'l ba')}<td class="k"><span class="fl">${l.toUpperCase()}</span><span class="sh">${k.toUpperCase()}</span></td>${td(h, H, 'bh')}</tr>`; }).join('') +
+        `</tbody></table></div></div>` : '';
+      host.innerHTML = `<div class="ltc" data-nobio>${head}<div class="ltc-b"><div class="ltc-sb">${row(A)}${row(H)}</div>${leaders}</div>${live ? '<div class="ltc-note">Updates every 20 seconds.</div>' : ''}</div>`;
+      return live ? 20000 : 0;
     });
   }
 
