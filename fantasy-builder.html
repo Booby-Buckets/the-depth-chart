@@ -235,7 +235,7 @@
       get(`teams?conference=in.(${Object.keys(CONFS).join(',')})&select=name,conference&order=name.asc`),
       fetch('scripts/data/stat_overall_projected.json?v=96').then(r=>r.ok?r.json():null).catch(()=>null),
       get('predictive_ratings?select=data&limit=1').catch(()=>[])]);
-    try{ const cs=await fetch('scripts/data/fantasy_counting_2027.json?v=1').then(r=>r.ok?r.json():null);
+    try{ const cs=await fetch('scripts/data/fantasy_counting_2027.json?v=2').then(r=>r.ok?r.json():null);
       if(cs&&cs.teams){ CNT={}; Object.entries(cs.teams).forEach(([t,l])=>{ CNT[t]=l.length; }); } }catch(e){}
     const CONF=Object.fromEntries(teams.map(t=>[t.name,t.conference]));
     POOL=await getAll(`players?team=in.(${encodeURIComponent(qList(teams.map(t=>t.name)))})&select=id,name,team,position,espn_id,yr,is_injured&order=id.asc`);
