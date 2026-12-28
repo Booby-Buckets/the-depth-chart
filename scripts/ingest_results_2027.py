@@ -25,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 import requests
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from build_schedule_2027 import NAME_FIX   # ESPN renames → the ratings' spelling
+from school_names import site_name   # ESPN renames → the ratings' spelling
 
 DATA = Path(__file__).parent / "data"
 OUT = DATA / "results_2027.json"
@@ -76,8 +76,8 @@ def fetch_day(d):
             st = comp.get("status", {}).get("type", {})
             per = comp.get("status", {}).get("period") or 0
             out.append({"id": int(e["id"]), "season_year": SEASON, "date": d.isoformat(),
-                        "home": NAME_FIX.get(h["team"]["displayName"], h["team"]["displayName"]), "home_id": _i(h["team"]["id"]),
-                        "home_score": _i(h.get("score")), "away": NAME_FIX.get(a["team"]["displayName"], a["team"]["displayName"]),
+                        "home": site_name(h["team"]["displayName"]), "home_id": _i(h["team"]["id"]),
+                        "home_score": _i(h.get("score")), "away": site_name(a["team"]["displayName"]),
                         "away_id": _i(a["team"]["id"]), "away_score": _i(a.get("score")),
                         "neutral": bool(comp.get("neutralSite")), "conf_game": bool(comp.get("conferenceCompetition")),
                         "status": st.get("name", ""), "final": bool(st.get("completed")) and st.get("name") != "STATUS_POSTPONED",
@@ -92,7 +92,7 @@ def parse_box(g):
     if not d: return None
     rows = []
     teams = (d.get("boxscore") or {}).get("players") or []
-    names = [(t.get("team") or {}).get("displayName") for t in teams]
+    names = [site_name((t.get("team") or {}).get("displayName")) for t in teams]
     for ti, t in enumerate(teams):
         if not t.get("statistics"): continue
         blk = t["statistics"][0]; keys = blk.get("keys", [])

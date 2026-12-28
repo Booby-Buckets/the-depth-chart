@@ -19,7 +19,7 @@ box score in total. Re-runs skip games already in the file, so the nightly run o
   python3 scripts/build_lineup_usage.py --season 2026 --limit 40 --check --dry    # validate without writing
 """
 import argparse, collections, concurrent.futures as cf, gzip, itertools, json, os, re, sys, time, urllib.request
-from lib_d1 import GAMES_NAME
+from school_names import site_name
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, "data"); CACHE = os.path.join(DATA, "espn_pbp_cache")
 SB = "https://izlqhnxowdhtdofkwrho.supabase.co/rest/v1/"
@@ -72,7 +72,7 @@ def walk(d):
             ath[aid] = (a["athlete"].get("displayName"), m)
             if a.get("starter"): on.add(aid)
         if len(on) != 5: return None, "starters"
-        T[tid] = {"name": b["team"].get("displayName"), "ath": ath, "on": on, "runs": collections.defaultdict(lambda: [0.0, 0, 0]), "sec": collections.Counter(), "good": 0.0, "all": 0.0}
+        T[tid] = {"name": site_name(b["team"].get("displayName")), "ath": ath, "on": on, "runs": collections.defaultdict(lambda: [0.0, 0, 0]), "sec": collections.Counter(), "good": 0.0, "all": 0.0}
     a, b = list(T)
     T[a]["opp"], T[b]["opp"] = T[b]["name"], T[a]["name"]
     comp = ((d.get("header") or {}).get("competitions") or [{}])[0]
@@ -201,7 +201,7 @@ def main():
         if T is None: continue
         for tid, t in T.items():
             errs.append(t["minerr"])
-            new[GAMES_NAME.get(t["name"], t["name"])].append((g["id"], g["date"], t))
+            new[t["name"]].append((g["id"], g["date"], t))
     print("games:", dict(stat), flush=True)
     if errs:
         errs.sort(); print(f"minutes off vs box, per team-game: median {errs[len(errs) // 2]:.3f}, p90 {errs[int(.9 * len(errs))]:.3f}", flush=True)

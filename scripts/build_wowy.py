@@ -31,6 +31,7 @@ from itertools import combinations
 sys.path.insert(0, os.path.dirname(__file__))
 import build_onoff as B
 import build_luck as LUCKMOD
+from school_names import site_name
 
 DATADIR = B.DATADIR
 CACHE = os.path.join(DATADIR, "wowy_cache")
@@ -80,6 +81,13 @@ def low_leverage(per, secs, margin):
     if per != 2 or secs is None: return False
     m = abs(margin)
     return (secs <= 600 and m >= 20) or (secs <= 300 and m >= 15) or (secs <= 120 and m >= 12)
+
+def box_rows(gid):
+    """a game's box rows, from the cache. Rows cached before Dec 27 2026 can carry ESPN's name for a school: without the
+    rename a team would split into two, its earlier games under one name and its new ones under the other"""
+    box = cached_json(f"box_{gid}.json", lambda: B.sb_get(f"box_scores?game_id=eq.{gid}&select=player,espn_id,team,starter,min"))
+    for b in box or []: b["team"] = site_name(b.get("team"))
+    return box
 
 SUB2 = re.compile(r"^Subbing (in|out) for (.+)$")
 THREE = re.compile(r"three point|3 pointer|3-pt|3pt", re.I)
@@ -179,7 +187,7 @@ def process_game(nid, og):
     if not pbp or not pbp.get("periods"): return None, "no-pbp"
     teams = pbp.get("teams", [])
     if len(teams) != 2: return None, "teams"
-    box = cached_json(f"box_{og['id']}.json", lambda: B.sb_get(f"box_scores?game_id=eq.{og['id']}&select=player,espn_id,team,starter,min"))
+    box = box_rows(og["id"])
     if not box: return None, "no-box"
     bteams = list({b["team"] for b in box if b.get("team")})
     if len(bteams) < 2: return None, "box-teams<2"
@@ -434,7 +442,7 @@ def cbbd_day(d, key):
 
 def process_cbbd_game(plays, gid):
     """one game's CBBD plays → the same {stints, teamH, teamA, names} process_game returns"""
-    box = cached_json(f"box_{gid}.json", lambda: B.sb_get(f"box_scores?game_id=eq.{gid}&select=player,espn_id,team,starter,min"))
+    box = box_rows(gid)
     if not box: return None, "no-box"
     bteams = list({b["team"] for b in box if b.get("team")})
     if len(bteams) < 2: return None, "box-teams<2"

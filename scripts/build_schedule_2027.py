@@ -20,6 +20,7 @@ import json, os, sys, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import requests
+from school_names import site_name   # ESPN renamed a few programs: the site keeps the ratings' spelling
 
 DATA = Path(__file__).parent / "data"
 OUT = DATA / "games_2027.jsonl"
@@ -147,16 +148,11 @@ def pull():
     print(f"  {len(empty)} programs with no schedule yet: {', '.join(sorted(empty)[:12])}{' …' if len(empty) > 12 else ''}")
 
 
-# ESPN renamed a few programs since the ratings were built — keep the site on the ratings' spelling
-NAME_FIX = {"St. Thomas Tommies": "St. Thomas-Minnesota Tommies", "LSU New Orleans Privateers": "New Orleans Privateers",
-            "West Florida Argonauts": "West Florida"}
-
-
 def write_site(rows):
     """{teams:[names], games:[[id, date, homeIdx, awayIdx, neutral, conf, etTime, tv]]} — etTime "HH:MM" (24h
     US-Eastern, "" = TBA) and tv network(s) ("" = none listed). Readers index by position, so these trail."""
     for g in rows:
-        g["home"] = NAME_FIX.get(g["home"], g["home"]); g["away"] = NAME_FIX.get(g["away"], g["away"])
+        g["home"] = site_name(g["home"]); g["away"] = site_name(g["away"])
     names = sorted({g["home"] for g in rows} | {g["away"] for g in rows})
     idx = {n: i for i, n in enumerate(names)}
     out = {"season": SEASON, "pulled": time.strftime("%Y-%m-%d"), "teams": names,

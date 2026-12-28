@@ -176,6 +176,10 @@
   };
   const val = (r, k) => { const i = r.labels.indexOf(k); return i >= 0 ? r.stats[i] : ''; };
 
+  // ESPN's name for a school -> ours, so these rows match box_scores and the team files (same list as scripts/school_names.py)
+  const SITE_NAME = { 'St. Thomas Tommies': 'St. Thomas-Minnesota Tommies', 'LSU New Orleans Privateers': 'New Orleans Privateers', 'West Florida Argonauts': 'West Florida' };
+  const siteName = t => { const n = t && t.displayName; return SITE_NAME[n] || n; };
+
   // Finished games from today and yesterday (ET) that ESPN has and our box_scores doesn't yet, as box_scores-shaped rows.
   // GitHub runs the results job only 5-6 times a day (its "every 20 minutes" schedule gets dropped), so without this a
   // player page lags the game page by hours on game nights. have = game ids already loaded from box_scores.
@@ -200,7 +204,7 @@
       if (!r || !r.stats.length || r.a.didNotPlay) continue;
       const comp = sum.header.competitions[0], opp = (comp.competitors || []).find(c => String(c.team.id) !== String(r.team && r.team.id));
       const fg = pair(val(r, 'FG')), tp = pair(val(r, '3PT')), ft = pair(val(r, 'FT')), d = etDate(new Date(comp.date));
-      out.push({ game_id: +id, season_year: 2027, _espn: true, date: d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6), team: r.team && r.team.displayName, opp: opp && opp.team && opp.team.displayName,
+      out.push({ game_id: +id, season_year: 2027, _espn: true, date: d.slice(0, 4) + '-' + d.slice(4, 6) + '-' + d.slice(6), team: siteName(r.team), opp: siteName(opp && opp.team),
         starter: !!r.a.starter, min: n(val(r, 'MIN')), pts: n(val(r, 'PTS')), reb: n(val(r, 'REB')), oreb: n(val(r, 'OREB')), dreb: n(val(r, 'DREB')), ast: n(val(r, 'AST')), stl: n(val(r, 'STL')),
         blk: n(val(r, 'BLK')), tov: n(val(r, 'TO')), pf: n(val(r, 'PF')), fgm: fg[0] || 0, fga: fg[1] || 0, tpm: tp[0] || 0, tpa: tp[1] || 0, ftm: ft[0] || 0, fta: ft[1] || 0 });
     }

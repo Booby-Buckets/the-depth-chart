@@ -74,7 +74,7 @@ def process_game(nid, og, gbox):
     if not pbp or not pbp.get("periods"): return None, "no-pbp"
     teams = pbp.get("teams", [])
     if len(teams) != 2: return None, "teams"
-    box = W.cached_json(f"box_{og['id']}.json", lambda: B.sb_get(f"box_scores?game_id=eq.{og['id']}&select=player,espn_id,team,starter,min"))
+    box = W.box_rows(og["id"])
     if not box: return None, "no-box"
     bteams = list({b["team"] for b in box if b.get("team")})
     if len(bteams) < 2: return None, "box-teams<2"

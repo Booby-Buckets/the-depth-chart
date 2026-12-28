@@ -9,9 +9,6 @@ from collections import Counter
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 
-# box_scores and ESPN's game summaries -> the name in the games table, which is the one team.html looks files up by
-GAMES_NAME = {"West Florida Argonauts": "West Florida"}
-
 
 def d1_rows(get, y):
     """get(query) = the caller's paged Supabase GET -> ([{team, team_id, conference}], True if the season is in progress)"""

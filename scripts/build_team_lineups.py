@@ -19,7 +19,7 @@ come from lineups.json / player_onoff.json, which the page loads separately.
 import json, os, re, sys, time, urllib.request, urllib.parse
 from collections import defaultdict
 from pathlib import Path
-from lib_d1 import GAMES_NAME
+from school_names import NAME_FIX, site_name
 
 SB = "https://izlqhnxowdhtdofkwrho.supabase.co"; KEY = "sb_publishable_XQKr9A5ZP79pe0ac1RKYvA_-0dAx9Ye"
 H = {"apikey": KEY, "Authorization": "Bearer " + KEY}
@@ -77,13 +77,13 @@ def main():
         names = sorted({n for g in R.values() if (g.get("season") or g.get("season_year")) == yr for n in (g.get("home"), g.get("away")) if n})
         rows = []
         for i, tm in enumerate(names):
-            for bn in [tm] + [b for b, g in GAMES_NAME.items() if g == tm]:   # box_scores can spell a school differently
+            for bn in [tm] + [b for b, s in NAME_FIX.items() if s == tm]:   # rows ingested before Dec 27 2026 can carry ESPN's spelling
                 rows += get(f"box_scores?select=game_id,date,team,opp,player,espn_id,starter,min,pts,reb,ast&season_year=eq.{yr}&team=eq.{urllib.parse.quote(bn)}&order=game_id.asc,player.asc")
             if (i + 1) % 100 == 0: print(f"  {yr}: {i+1}/{len(names)} teams", flush=True)
         by = defaultdict(lambda: defaultdict(list))
         for r in rows:
             if not r.get("team") or not r.get("game_id"): continue
-            by[GAMES_NAME.get(r["team"], r["team"])][str(r["game_id"])].append(r)
+            by[site_name(r["team"])][str(r["game_id"])].append(r)
         n = 0
         for team, games in by.items():
             # a non-D-I opponent gets no file: nothing on the site opens it (the lineup usage build already filtered them)
