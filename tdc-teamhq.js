@@ -11,6 +11,8 @@ function esc(s){ return (''+(s==null?'':s)).replace(/[&<>"]/g,function(c){return
 function fmtR(r){ return r==null?'—':(r>0?'+':'')+(+r).toFixed(1); }
 function recStr(w,l){ return (w==null?0:w)+'–'+(l==null?0:l); }
 function seasonLabel(y){ return (+y===2027)?'2026-27 · Projected':((y-1)+'-'+(''+y).slice(2)); }
+// a scheduled game's opponent. A non-D-I school has no rating row, so the schedule engine hands back a stand-in named '?'
+function oppNm(g){ var t=g.opp&&g.opp.team; return t&&t!=='?'?t:g.oppName?(window.tdcShortSchool?tdcShortSchool(g.oppName):g.oppName):(g.label||'TBD'); }
 function logoFor(full){ try{ var c=window.tdcTeamColor&&tdcTeamColor(full); if(c&&c.logo) return c.logo; }catch(e){} return null; }
 function tab(id){ return "if(window.tdcTeamTab){tdcTeamTab('"+id+"');return false;}"; }
 function barCol(v){ return v==null?'var(--txt3)':(v>=80?'var(--green)':v>=64?'var(--tc)':v>=50?'var(--amber)':'var(--red)'); }
@@ -173,7 +175,7 @@ function projGame(row){
     var heat=function(p){ return p>=80?'c4':p>=60?'c3':p>=45?'c2':p>=30?'c1':'c0'; };
     var day=function(d){ var t=new Date(d+'T12:00:00'); return '<span class="hq-hide-ph">'+t.toLocaleDateString('en-US',{weekday:'short'})+', </span>'+t.toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
     el.innerHTML=res+(res?'<div class="hq-res-cap">Still to play</div>':'')+'<div class="sheet-wrap"><table class="sheet dense hq-next" data-fit-keep><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th class="hq-hide-ph" title="opponent\'s projected national rank">Opp rank</th><th title="our chance to win">Win</th><th title="our projected line">Line</th><th class="hq-hide-ph" title="projected score">Score</th></tr></thead><tbody>'+
-      G.map(function(g){ var o=(g.opp&&g.opp.team)||g.oppName||g.label||'TBD', lg=g.oppName?logoFor(g.oppName):null, pc=Math.round(g.p*100);
+      G.map(function(g){ var o=oppNm(g), lg=g.oppName?logoFor(g.oppName):null, pc=Math.round(g.p*100);
         return '<tr><td class="l">'+day(g.g.date)+'</td><td class="l nm">'+(lg?'<img class="hq-lg" src="'+lg+'" alt="">':'')+'<span>'+(g.venue==='A'?'at ':'vs ')+esc(o)+(g.venue==='N'?' <span class="dim">· neutral</span>':'')+(g.event?' <span class="dim hq-hide-ph">· '+esc(g.event)+'</span>':'')+'</span></td>'+
           '<td class="dim hq-hide-ph">'+(g.opp&&g.opp.rank?'#'+g.opp.rank:'—')+'</td><td class="'+heat(pc)+'"><b>'+pc+'%</b></td><td>'+(g.margin==null?'—':(g.margin>0?'−':'+')+Math.abs(g.margin).toFixed(1))+'</td><td class="dim hq-hide-ph">'+g.scoreMe+'–'+g.scoreOpp+'</td></tr>'; }).join('')+
       '</tbody></table></div>'+btns(G[0].oppName||'');
@@ -186,7 +188,7 @@ function resultsHTML(R){
   var P=(R&&R.played||[]).slice().sort(function(a,b){ return String(b.g.date).localeCompare(String(a.g.date)); }); if(!P.length) return '';
   var day=function(d){ return new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
   return '<div class="hq-res-cap">Results · '+(R.playedW||0)+'–'+(R.playedL||0)+'</div><div class="sheet-wrap"><table class="sheet dense hq-next hq-res" data-fit-keep><thead><tr><th class="l">Date</th><th class="l">Opponent</th><th>Result</th><th class="hq-hide-ph"></th></tr></thead><tbody>'+
-    P.map(function(r){ var f=r.final, o=r.oppName||'', lg=o?logoFor(o):null, nm=(r.opp&&r.opp.team)||(window.tdcShortSchool?tdcShortSchool(o):o);
+    P.map(function(r){ var f=r.final, o=r.oppName||'', lg=o?logoFor(o):null, nm=oppNm(r);
       return '<tr><td class="l">'+day(r.g.date)+'</td><td class="l nm">'+(lg?'<img class="hq-lg" src="'+lg+'" alt="">':'')+'<span>'+(r.venue==='A'?'at ':'vs ')+esc(nm)+(r.venue==='N'?' <span class="dim">· neutral</span>':'')+'</span></td>'+
         '<td class="'+(f.won?'c4':'c0')+'"><a class="hq-res-sc" href="game.html?id='+encodeURIComponent(r.g.id)+'"><b>'+(f.won?'W':'L')+'</b> '+f.ms+'–'+f.os+'</a></td><td class="hq-hide-ph"><a href="game.html?id='+encodeURIComponent(r.g.id)+'">Box score →</a></td></tr>'; }).join('')+
     '</tbody></table></div>';

@@ -29,7 +29,7 @@
   <script src="tdc-gate.js?v=6"></script>
   <script src="tdc-teamgrades.js"></script>
   <script src="tdc-bio.js?v=4"></script>
-  <script src="tdc-teamhq.js?v=27"></script>
+  <script src="tdc-teamhq.js?v=28"></script>
   <script src="tdc-teamscout.js?v=7"></script>
   <script src="tdc-teamstats.js?v=16"></script>
   <link rel="stylesheet" href="tdc-teamhq.css?v=10"/>
@@ -2084,7 +2084,7 @@ async function loadTeam(name){
       }catch(e){} });
     }
     // Store globally for projection slider
-    teamPlayers=[...players]; teamConf=t.conf||t.conference||''; teamGp=globalPercentiles; teamColor_g=teamColor; teamRgb_g=teamRgb; teamT=t;
+    teamPlayers=[...players]; teamConf=t.conf||t.conference||''; teamGp=globalPercentiles; teamColor_g=teamColor; teamRgb_g=teamRgb; teamT=t; _teamReadyGo();
     // live game banner while this team is playing today (score + top scorers; tdc-liveplayer.js)
     try{ if(window.TDCLivePlayer && !window._liveTeamOn){ window._liveTeamOn=1; let el=document.getElementById('liveTeam'); if(!el){ el=document.createElement('div'); el.id='liveTeam'; el.className='lpl-wrap'; const hh=document.getElementById('teamHero'); if(hh) hh.insertAdjacentElement('afterend', el); }
       // phones draw their own hero (.mt-hero + #mtSeason) after this point: sit the score bug under it, not above the team name
@@ -2153,6 +2153,7 @@ async function loadTeam(name){
     if(_ps && +_ps>=2007 && +_ps<2027){ onRosterSeason(_ps); }
 
   } catch(e){
+    _teamReadyGo();
     document.getElementById('depthContent').innerHTML =
       `<div style="padding:40px;text-align:center;color:var(--text3);">
         <div style="font-size:18px;margin-bottom:8px;">Could not load team data</div>
@@ -2726,6 +2727,8 @@ let teamGp={};
 let teamColor_g='';
 let teamRgb_g='';
 let teamT={};
+// resolves once loadTeam has filled teamT (or given up): a tab opened while the page is still loading waits on this
+let _teamReadyGo; const _teamReady=new Promise(r=>{ _teamReadyGo=r; });
 let allDbPlayers=[];
 
 function renderDepth(t, players, color, rgb, gp={}){
@@ -6364,14 +6367,23 @@ function _teamEspnId(){
 }
 async function _teamEspnIdFetch(){
   window._teamShotTid=null;
+  const full=await _resolveGamesKey().catch(()=>null);
   var nm=(teamT&&teamT.name)||''; if(!nm) return null;
-  try{
-    var rows=await fetch(SB_URL+'/rest/v1/team_seasons?select=team,team_id&team=ilike.'+encodeURIComponent(nm)+'*&limit=25',{headers:H}).then(r=>r.ok?r.json():[]);
-    var tn=nm.toLowerCase().trim();
-    // strip the mascot (1-3 words) — fewest-words match wins so "Michigan" != "Michigan State"
-    for(var k=1;k<=3;k++){ for(var i=0;i<rows.length;i++){ var w=rows[i].team.split(' '); if(w.length>k && w.slice(0,w.length-k).join(' ').toLowerCase()===tn){ window._teamShotTid=rows[i].team_id; return window._teamShotTid; } } }
-  }catch(e){}
-  return window._teamShotTid;
+  const get=p=>fetch(SB_URL+'/rest/v1/'+p,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+  // the school's full name, exactly: matching on how the name starts gave Illinois the shots of Illinois State. A program
+  // new to D-I (West Florida) has games but no team_seasons row yet
+  if(full){
+    const eq=encodeURIComponent(full);
+    const r=(await get('team_seasons?select=id:team_id&team_id=not.is.null&team=eq.'+eq+'&limit=1'))[0]||(await get('games?select=id:home_id&home_id=not.is.null&home=eq.'+eq+'&limit=1'))[0];
+    if(r) return window._teamShotTid=r.id;
+  }
+  // no full name on file: strip the mascot (1-3 words), and only trust a match that points at one school
+  const rows=await get('team_seasons?select=team,team_id&team=ilike.'+encodeURIComponent(nm)+'*&limit=1000'), tn=nm.toLowerCase().trim();
+  for(let k=1;k<=3;k++){
+    const ids=[...new Set(rows.filter(r=>{ const w=r.team.split(' '); return w.length>k&&w.slice(0,-k).join(' ').toLowerCase()===tn; }).map(r=>r.team_id))];
+    if(ids.length) return window._teamShotTid=ids.length===1?ids[0]:null;
+  }
+  return null;
 }
 // ── one game or the whole season (the rows loadTeamShotChart already pulled) ──
 function _teamShotGame(gid){
@@ -9122,6 +9134,7 @@ function _trendsView(y){
   if(window.TDCTrends) Promise.resolve(TDCTrends.renderTeam(host, (teamT&&teamT.name)||(teamPlayers&&teamPlayers[0]&&teamPlayers[0].team)||'')).then(place);
 }
 async function _resolveGamesKey(){
+  await _teamReady;
   if(teamT._gamesKey!==undefined) return teamT._gamesKey;
   const probe=async pat=>{
     const r=await fetch(`${SB_URL}/rest/v1/games?home=${pat}&select=home&limit=1`,{headers:H}).then(r=>r.ok?r.json():[]).catch(()=>[]);
@@ -9304,7 +9317,8 @@ async function initPreview(){
   if(_pvInit) return; _pvInit=true;
   const mascot=(await _resolveGamesKey().catch(()=>null))||teamMascot();
   const R=await _schedProjection(mascot, []);
-  if(!R||!R.rows.length){ host.innerHTML='<div style="padding:30px;color:var(--text3);">No 2026-27 games on the announced schedule yet.</div>'; pick.style.display='none'; return; }
+  if(!R||!R.rows.length){ host.innerHTML='<div style="padding:30px;color:var(--text3);">No 2026-27 games on the announced schedule yet.</div>'; pick.style.display='none'; _pvInit=false; return; }   // reopening the tab tries again
+  pick.style.display='';
   _pvRows=R.rows.filter(r=>r.oppName); _pvTeam=mascot;
   const sn=x=>window.tdcShortSchool?tdcShortSchool(x):x;
   const fmt=d=>new Date(d+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
