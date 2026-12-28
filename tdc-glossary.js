@@ -66,7 +66,7 @@
              "and a little 2-point shooting, compared with what these opponents usually do. Each " +
              "piece is shrunk by how much of it has proven real over four seasons of games. " +
              "Positive = things went the team's way. Close games: wins minus the wins its scoring " +
-             "margin predicts.",
+             "margin predicts. D-I games only.",
 
     // ── the past-season letter-grade tiles on the team hero (A–F vs all of D1) ──
     gradeoverall: "This team's overall quality that season as a letter grade, based on " +

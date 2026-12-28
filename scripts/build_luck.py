@@ -12,6 +12,10 @@ Each stat's luck is turned into points (3P% x threes x 3, turnover rate x posses
 both ends (the opponent's 3P% / FT% / turnovers against this team), per 100 possessions. Close games are separate:
 wins minus the wins its scoring margin predicts.
 
+D-I games only (Dec 28 2026). 2026-27 is the first season with non-D-I opponents in the box scores, and a 127-42 win over one
+read as luck: D-I teams averaged +0.9 points a game and -1.0 close-game wins where both should be about 0. The model was
+fitted on seasons with D-I games only.
+
   python3 scripts/build_luck.py --fit           # reliabilities from 2023-2026 (scripts/data/team_games/*.json)
   python3 scripts/build_luck.py --season 2027   # -> scripts/data/team_luck_2027.json (+ the model, luck_model.json)
   python3 scripts/build_luck.py --backtest      # does removing luck predict the rest of the season better?
@@ -46,8 +50,14 @@ STATS = [
     ["drb",  "Def. rebounds",  "orb",  "orbo", "ppp", -1, "d"],   # the opponent's offensive rebounds against this team
 ]
 
+def d1_names(season):
+    """the season's D-I teams (conf_members_<season>.json), or None without that file: seasons before 2026-27 have no
+    non-D-I box scores, so every game counts"""
+    fp = os.path.join(DATA, f"conf_members_{season}.json")
+    return set(json.load(open(fp))["teams"]) if os.path.exists(fp) else None
+
 def load(season):
-    fp = os.path.join(TG, f"{season}.json")
+    fp = os.path.join(TG, f"{season}.json"); D1 = d1_names(season)
     J = json.load(open(fp)); F = J["fields"]
     by = defaultdict(dict)
     for g in J["games"]:
@@ -55,6 +65,7 @@ def load(season):
     out = defaultdict(list)   # team -> [(date, own counts, opp counts, own pts, opp pts)]
     for gid, sides in by.items():
         if len(sides) != 2: continue
+        if D1 is not None and not D1.issuperset(sides): continue
         a, b = list(sides.values())
         if a["fga"] < 25 or b["fga"] < 25: continue   # partial boxes
         for me, op in ((a, b), (b, a)):
