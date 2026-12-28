@@ -102,6 +102,7 @@
     s.textContent = '.hg .dim{color:var(--text3);font-weight:500;}' +
       '.hg-sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px;border-bottom:2px solid var(--text);padding-bottom:8px;margin:22px 0 8px;}' +
       '.hg-sec span:first-child{font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--text);}' +
+      '.ui-panel-head .hg-sec span:first-child{color:inherit;}' +   // in a panel's dark title bar: the bar's own text colour (it was dark on dark in light mode)
       '.hg-lede{font-size:15px;line-height:1.5;color:var(--text);margin:0 0 12px;}.hg-lede b{font-weight:800;}' +
       '.hg-ctl select{font:600 13px Inter,system-ui,sans-serif;padding:6px 10px;border:1px solid var(--border2,#C6C0B2);border-radius:8px;background:var(--bg2);color:var(--text);}' +
       '.hg-empty{padding:22px;text-align:center;color:var(--text3);border:1px dashed var(--border2,#C6C0B2);border-radius:12px;font-size:13px;}';
