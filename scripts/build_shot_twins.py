@@ -15,6 +15,7 @@ the season's spread (sd here) and ranks the closest player-seasons in every year
     python3 scripts/build_shot_twins.py      -> scripts/data/shot_aftermath/twin_pool.json
 """
 import json, os, glob, math, urllib.request
+from lib_d1 import d1_rows
 
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, "data", "shot_aftermath")
 SB = "https://izlqhnxowdhtdofkwrho.supabase.co/rest/v1/"; KEY = "sb_publishable_XQKr9A5ZP79pe0ac1RKYvA_-0dAx9Ye"
@@ -46,8 +47,8 @@ def main():
     seasons, rows = {}, []
     for f in sorted(glob.glob(os.path.join(D, "prof_*.json"))):
         P = json.load(open(f)); y = P["season"]
-        _ts = get(f"team_seasons?season_year=eq.{y}&select=team_id,team&order=team_id"); live = not _ts   # season in progress
-        names = {str(t["team_id"]): t["team"] for t in (_ts or get(f"team_seasons?season_year=eq.{y-1}&select=team_id,team&order=team_id"))}
+        ts, live = d1_rows(get, y)   # live = season in progress
+        names = {str(t["team_id"]): t["team"] for t in ts}
         # owner, Nov 12 2026: show the season in progress early, flagged — a fifth of the floors (60 min) until it fills out
         mmin = LIVE_MIN if live else MIN_MIN
         pl = P["players"]
@@ -95,8 +96,7 @@ def team_pool():
         seasons, rows = {}, []
         for f in sorted(glob.glob(os.path.join(D, "tprof_*.json"))):
             P = json.load(open(f)); y = P["season"]
-            ts = get(f"team_seasons?season_year=eq.{y}&select=team_id,team,conference&order=team_id"); live = not ts
-            ts = ts or get(f"team_seasons?season_year=eq.{y-1}&select=team_id,team,conference&order=team_id")
+            ts, live = d1_rows(get, y)
             names = {str(t["team_id"]): t["team"] for t in ts}; confs = {str(t["team_id"]): t.get("conference") or "" for t in ts}
             T = [sum(a[i] for a in P[side].values()) for i in range(10)]
             LGR = (T[5] / max(1, T[4]), T[7] / max(1, T[6]), T[9] / max(1, T[8]))

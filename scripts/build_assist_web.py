@@ -19,6 +19,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_fingerprint as F
+from lib_d1 import d1_rows
 
 OUT = os.path.join(F.D, "assist_web")
 MIN_GAMES = 100
@@ -31,7 +32,7 @@ def ent(counts):
 def main():
     y = int(sys.argv[1]) if len(sys.argv) > 1 else 2026
     t0 = time.time()
-    ts = F.sb(f"team_seasons?season_year=eq.{y}&select=team,team_id,conference&order=team_id.asc") or F.sb(f"team_seasons?season_year=eq.{y-1}&select=team,team_id,conference&order=team_id.asc")   # no 2026-27 rows until a season ends: last season's D-I list
+    ts, _ = d1_rows(F.sb, y)
     d1 = {str(t["team_id"]): t for t in ts if t.get("conference")}
     games = [g for g in F.sb(f"games?season_year=eq.{y}&status=eq.STATUS_FINAL&select=id,home_id,away_id&order=id.asc")
              if str(g["home_id"]) in d1 or str(g["away_id"]) in d1]

@@ -31,7 +31,8 @@
     'college of charleston': 'Charleston', 'charleston (sc)': 'Charleston', 'east carolina': 'ECU', 'florida atlantic': 'FAU',
     'miami (fl)': 'Miami', "st. john's (ny)": "St. John's", 'texas a&m-corpus christi': 'Texas A&M-Corpus Christi',
     'arkansas-pine bluff': 'Arkansas-Pine Bluff', 'queens (nc)': 'Queens', 'ut martin': 'UT Martin', 'ole miss': 'Ole Miss',
-    'unlv': 'UNLV', 'uconn': 'UConn' };
+    'unlv': 'UNLV', 'uconn': 'UConn',
+    'west florida': 'West Florida' };   // new to D-I in 2026-27: its full name on file has no mascot, so dropping the last word left "West"
   // ESPN mascots: drop the last word, then a leading mascot modifier ("Golden Gophers", "Red Storm")
   var MOD = /^(blue|red|golden|fighting|rainbow|ragin'|mean|runnin'|delta|scarlet|crimson|black|green|purple|yellow|demon|horned|big|great|thundering|screaming|sun|tar|river|mountain|wolf|white|orange|silver|flying|lady|mighty|nittany|ramblin'|fightin'|jumbo)$/;
   // when prefix-matching a short against a full name, the leftover must be a mascot, not a sibling school

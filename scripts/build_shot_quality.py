@@ -24,6 +24,7 @@ so the page's season picker (index.json = the season files on disk) only offers 
 regulars clear MIN_MIN. Files whose data didn't change keep their bytes (and built stamp): a quiet night commits nothing.
 """
 import json, os, sys, glob, math, urllib.request, datetime
+from lib_d1 import d1_rows
 
 HERE = os.path.dirname(os.path.abspath(__file__)); DATA = os.path.join(HERE, "data")
 SA, MA, OUT = os.path.join(DATA, "shot_aftermath"), os.path.join(DATA, "mastery"), os.path.join(DATA, "shot_quality")
@@ -91,9 +92,7 @@ def season(y):
     prof = json.load(open(os.path.join(SA, f"prof_{y}.json")))
     tprof = json.load(open(os.path.join(SA, f"tprof_{y}.json")))
     mp = os.path.join(MA, f"{y}.json"); M = json.load(open(mp)) if os.path.exists(mp) else None
-    ts = get(f"team_seasons?season_year=eq.{y}&select=team_id,team,conference&order=team_id")
-    live = not ts   # season in progress: team_seasons only gains its rows after it ends
-    if live: ts = get(f"team_seasons?season_year=eq.{y - 1}&select=team_id,team,conference&order=team_id")
+    ts, live = d1_rows(get, y)   # live = season in progress: team_seasons only gains its rows after it ends
     names = {str(t["team_id"]): t["team"] for t in ts}; confs = {str(t["team_id"]): t.get("conference") or "" for t in ts}
     if live and M:   # the mastery feed's teams carry this season's conferences (realignment, via d1Teams)
         for tid, t in M["teams"].items():

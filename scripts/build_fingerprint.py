@@ -28,6 +28,7 @@ Writes scripts/data/fingerprint/<season>.json.
 import gzip, json, os, re, sys, time, urllib.request
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from lib_d1 import d1_rows
 
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, "data")
 CACHE = os.path.join(D, "espn_pbp_cache"); OUT = os.environ.get("FP_OUT") or os.path.join(D, "fingerprint")   # FP_OUT / FP_LIMIT: dry runs
@@ -262,7 +263,7 @@ def write_index():
 def main():
     y = int(sys.argv[1]) if len(sys.argv) > 1 else 2026
     t0 = time.time()
-    ts = sb(f"team_seasons?season_year=eq.{y}&select=team,team_id,conference&order=team_id.asc") or sb(f"team_seasons?season_year=eq.{y-1}&select=team,team_id,conference&order=team_id.asc")   # no 2026-27 rows until a season ends: last season's D-I list
+    ts, _ = d1_rows(sb, y)
     d1 = {str(t["team_id"]): t for t in ts if t.get("conference")}
     dna = (json.load(open(os.path.join(D, "team_dna.json"))).get(str(y)) or {}).get("teams") or {}
     games = [g for g in sb(f"games?season_year=eq.{y}&status=eq.STATUS_FINAL&select=id,home_id,away_id&order=id.asc")

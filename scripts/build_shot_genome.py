@@ -34,6 +34,7 @@ player floors scale with the season's shot volume relative to 2026 (never below 
 """
 import json, os, sys, time, urllib.request, urllib.parse, urllib.error
 from collections import defaultdict
+from lib_d1 import d1_rows
 import grade_conf   # conference-tier competition adjustment (same as the grade model)
 
 SB = "https://izlqhnxowdhtdofkwrho.supabase.co"
@@ -133,9 +134,7 @@ def pctl(values):
 
 def main():
     print("Shot Genome — season %d" % SEASON, flush=True)
-    teams = {t["team_id"]: t for t in (get(
-        "team_seasons?season_year=eq.%d&select=team_id,team,conference&team_id=not.is.null" % SEASON)
-        or get("team_seasons?season_year=eq.%d&select=team_id,team,conference&team_id=not.is.null" % (SEASON - 1)))}
+    teams = {t["team_id"]: t for t in d1_rows(get, SEASON)[0]}
     print("  %d D1 teams" % len(teams), flush=True)
 
     # competition adjustment: beating a league-wide shot baseline is easier vs weak

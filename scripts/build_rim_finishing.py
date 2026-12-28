@@ -34,15 +34,14 @@ SX = ['fgm', 'dn', 'ds', 'mn', 'ms']      # these also go to the player page
 XCOLS = ['tid', 'pos', 'ht', 'wt', 'cls', 'exp', 'how', 'gs', 'pts', 'reb', 'oreb', 'ast', 'stl', 'blk', 'tov', 'fgm', 'fgat', 'tpm', 'tpa', 'ftm', 'fta', 'dn', 'ds', 'mn', 'ms']
 TCOLS = ['g', 'dm', 'da', 'lm', 'la', 'odm', 'oda', 'olm', 'ola', 'fgm', 'dn', 'ds', 'mn', 'ms']   # team totals: layups incl. tip-ins, o = allowed
 sys.path.insert(0, ROOT)
+from lib_d1 import d1_rows
 
 
 def d1_teams(s):
     """{espn team id: [team, conference]} — ESPN also has box scores for the non-D-I opponents; they stay off the boards."""
     import build_fingerprint as F
-    for y in (s, s - 1):      # no rows for a season until it ends: last season's D-I list
-        ts = F.sb(f'team_seasons?season_year=eq.{y}&select=team,team_id,conference&order=team_id.asc')
-        d = {str(t['team_id']): [t['team'], t['conference']] for t in ts if t.get('conference')}
-        if len(d) > 300: return d
+    d = {str(t['team_id']): [t['team'], t['conference']] for t in d1_rows(F.sb, s)[0] if t.get('conference')}
+    if len(d) > 300: return d
     raise SystemExit(f'no D-I team list for {s}')
 
 
