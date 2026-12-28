@@ -97,10 +97,13 @@
   }
 
   // ── normalizers ──────────────────────────────────────────────────────────
+  // ESPN's name for a school -> the name the site files it under. Keep in step with scripts/school_names.py: with ESPN's
+  // name a page finds no ratings row for the team (no short name, link, rank or line on a game that isn't on our schedule).
+  const SITE_NAME = { 'St. Thomas Tommies': 'St. Thomas-Minnesota Tommies', 'LSU New Orleans Privateers': 'New Orleans Privateers', 'West Florida Argonauts': 'West Florida' };
   function side(c) {
     const t = c.team || {};
     return {
-      id: String(t.id || c.id || ''), abbr: t.abbreviation || '', name: t.displayName || t.location || '',
+      id: String(t.id || c.id || ''), abbr: t.abbreviation || '', name: SITE_NAME[t.displayName] || t.displayName || t.location || '',
       loc: t.location || t.shortDisplayName || '', short: t.shortDisplayName || t.location || '',
       score: c.score != null && c.score !== '' ? +(typeof c.score === 'object' ? c.score.value : c.score) : null,
       rank: c.curatedRank && c.curatedRank.current && c.curatedRank.current <= 25 ? c.curatedRank.current : (c.rank && +c.rank <= 25 ? +c.rank : null),

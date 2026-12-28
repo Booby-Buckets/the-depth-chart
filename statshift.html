@@ -119,7 +119,7 @@
   <p class="ss-note" id="ssNote"></p>
 </div>
 <script src="team-colors.js?v=13"></script>
-<script src="tdc-statshift-player.js?v=ssx8"></script>
+<script src="tdc-statshift-player.js?v=ssx10"></script>
 <script>
 (function(){
 var $=function(s){ return document.querySelector(s); };
@@ -134,17 +134,19 @@ function show(team){
   TDC_SHIFT.renderTeam($('#ssHost'), {team:[team], mate:MATE, season:SEASON, link:false, onChange:function(x){
     MATE=x.mate; SEASON=String(x.season);
     $('#ssSub').innerHTML='How every '+esc(window.tdcShortSchool?(tdcShortSchool(x.team)||x.team):x.team)+' player\'s own line changes with <b>'+esc(x.name)+'</b> on the floor vs off it. Pick another player below. Rebuilt from NCAA play-by-play substitutions; garbage time removed.';
-    try{ var u=new URL(location.href); u.searchParams.set('team',x.team); u.searchParams.set('with',x.mate); if(x.season!==2026) u.searchParams.set('season',x.season); else u.searchParams.delete('season'); history.replaceState(null,'',u); }catch(e){}
+    try{ var u=new URL(location.href); u.searchParams.set('team',x.team); u.searchParams.set('with',x.mate); u.searchParams.set('season',x.season); history.replaceState(null,'',u); }catch(e){}
   }});
 }
-Promise.all([idx(2026),idx(2025)]).then(function(X){
-  var T=[], seen={}; X.forEach(function(j){ ((j&&j.teams)||[]).forEach(function(t){ if(!seen[t.team]){ seen[t.team]=1; T.push(t.team); } }); });
+// this season's index also has the non-D-I opponents: list only its D-I teams (conf_members), plus everyone from the two seasons before
+var d1=fetch('scripts/data/conf_members_2027.json?v=1').then(function(r){ return r.ok?r.json():null; }).then(function(j){ return (j&&j.teams)||{}; }).catch(function(){ return {}; });
+Promise.all([idx(2027),idx(2026),idx(2025),d1]).then(function(X){
+  var D1=X.pop(), T=[], seen={}; X.forEach(function(j,i){ ((j&&j.teams)||[]).forEach(function(t){ if(!seen[t.team]&&(i>0||D1[t.team])){ seen[t.team]=1; T.push(t.team); } }); });
   T.sort();
   if(!T.length){ $('#ssHost').innerHTML='<div class="ui-empty">Couldn\'t load the lineup index.</div>'; return; }
   if(!TEAM||T.indexOf(TEAM)<0){ var want=(TEAM||'').toLowerCase(); TEAM=T.find(function(t){ return want&&t.toLowerCase().indexOf(want)===0; })||T.find(function(t){ return want&&t.toLowerCase().indexOf(want)>=0; })||T.find(function(t){ return /^Kentucky/.test(t); })||T[0]; }
   $('#ssTeam').innerHTML=T.map(function(t){ return '<option'+(t===TEAM?' selected':'')+'>'+esc(t)+'</option>'; }).join('');
   $('#ssTeam').onchange=function(e){ MATE=null; SEASON=null; show(e.target.value); };
-  var I0=X[0]; $('#ssNote').textContent=I0?((I0.games?I0.games.toLocaleString()+' games in 2025-26':'')+(I0.built?' · built '+I0.built:'')):'';
+  var I0=X[0]; $('#ssNote').textContent=I0?((I0.games?I0.games.toLocaleString()+' games in 2026-27':'')+(I0.built?' · built '+I0.built:'')):'';
   show(TEAM);
 });
 })();

@@ -71,7 +71,7 @@
             '<div class="ssx-bar">' + seg('m', [['his', 'His line with each teammate', 'His line'], ['mates', 'Teammates with him', 'Teammates']], st.mode) + '</div>' +
             sheetBar(st, list.map(function (x) { return x.season; }), views) +
             '<p class="ssx-meta"><b>' + vName + '</b> · ' + esc(sc.def[1]) + ' · ' + esc(D.team) + ' · ' + sl(st.season) + ' · per 70 possessions · garbage time removed' +
-              '<a href="statshift.html?team=' + encodeURIComponent(D.team) + '&with=' + encodeURIComponent(id) + (st.season !== 2026 ? '&season=' + st.season : '') + '">Open in Stat Line Shift →</a></p>' +
+              '<a href="statshift.html?team=' + encodeURIComponent(D.team) + '&with=' + encodeURIComponent(id) + '&season=' + st.season + '">Open in Stat Line Shift →</a></p>' +
             shiftSheet({ rows: rows, C: sc.C, st: st, SN: SN, first: his ? 'Teammate' : 'Player', other: his ? 'each teammate' : short,
               mwTip: his ? 'Minutes ' + me.name + ' played with this teammate' : 'Minutes this teammate played with ' + me.name,
               empty: 'No teammate with 15+ minutes on both sides. Tick "Small samples".' });
@@ -271,7 +271,7 @@
           var vName = st.view === 'diff' ? 'Shift (with ' + esc(M.name) + ' on the floor − off it)' : st.view === 'with' ? 'With ' + esc(M.name) + ' on the floor' : 'With ' + esc(M.name) + ' off the floor';
           host.innerHTML = sheetBar(st, list.map(function (x) { return x.season; }), [['diff', 'Shift'], ['with', 'With ' + last, 'With'], ['without', 'Without ' + last, 'Without']]) + mates +
             '<p class="ssx-meta"><b>' + vName + '</b> · ' + esc(sc.def[1]) + ' · ' + sl(st.season) + ' · per 70 possessions · garbage time removed' +
-              (o.link === false ? '' : '<a href="statshift.html?team=' + encodeURIComponent(D.team) + '&with=' + encodeURIComponent(mid) + (st.season !== 2026 ? '&season=' + st.season : '') + '">Open in Stat Line Shift →</a>') + '</p>' +
+              (o.link === false ? '' : '<a href="statshift.html?team=' + encodeURIComponent(D.team) + '&with=' + encodeURIComponent(mid) + '&season=' + st.season + '">Open in Stat Line Shift →</a>') + '</p>' +
             shiftSheet({ rows: rows, C: sc.C, st: st, SN: SN, other: last, mwTip: 'Minutes with ' + M.name + ' on the floor' });
           wireSheet(host, st, draw);
           host.querySelectorAll('[data-y]').forEach(function (b) { b.onclick = function () { st.season = +b.dataset.y; st.mate = null; draw(); }; });
@@ -312,7 +312,7 @@
             st.small = was;
             host.innerHTML = sheetBar(st, [], views).replace(/<label class="ui-check">[\s\S]*?<\/label>/, '') +
               '<p class="ssx-meta">Teammates at <b>' + esc(D.team) + '</b> in ' + sl(together) + ', <b>' + Math.round(rows[0] ? rows[0].mw : 0) + ' minutes</b> on the floor together. Each one\'s own line with the other on the floor vs off it · ' + esc(sc.def[1]) + ' · per 70 possessions' +
-                '<a href="statshift.html?team=' + encodeURIComponent(D.team) + '&with=' + encodeURIComponent(B.id) + (together !== 2026 ? '&season=' + together : '') + '">Open in Stat Line Shift →</a></p>' +
+                '<a href="statshift.html?team=' + encodeURIComponent(D.team) + '&with=' + encodeURIComponent(B.id) + '&season=' + together + '">Open in Stat Line Shift →</a></p>' +
               shiftSheet({ rows: rows, C: sc.C, st: st, SN: SN, other: 'the other player', mwTip: 'Minutes together' });
             wireSheet(host, st, draw);
           };
