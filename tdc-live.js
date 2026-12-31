@@ -162,6 +162,7 @@
       period: st.period || (last ? last.q : 0), clock: st.displayClock || (last ? last.clock : ''),
       date: comp.date, neutral: !!comp.neutralSite, conf: !!comp.conferenceCompetition, home, away, poss, plays, box, players,
       venue: d.gameInfo && d.gameInfo.venue ? d.gameInfo.venue.fullName : null,
+      tv: (comp.broadcasts || []).map(b => b.media && b.media.shortName).filter(Boolean)[0] || null, note: d.header.gameNote || null,
       market: pc && pc.spread != null ? -pc.spread : null,
     };
   }

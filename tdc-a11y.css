@@ -39,7 +39,7 @@ a:focus-visible, button:focus-visible, [role="button"]:focus-visible,
    listens for transitionend/animationend still fires — avoids breaking accordions,
    bar reveals, tab swaps, etc. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
+  html:not([data-motion="on"]) *, html:not([data-motion="on"]) *::before, html:not([data-motion="on"]) *::after {   /* data-motion="on": the visitor turned motion on for this site (tdc-motion.js) */
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

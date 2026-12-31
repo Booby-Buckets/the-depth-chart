@@ -7,6 +7,7 @@
  *   TDCReal.mode()           'real' | 'proj'      TDCReal.setMode(m)      TDCReal.isReal()
  *   TDCReal.of(player)       per-game line by espn_id, same field names as TDCProjGrade.lineOf, or null if he hasn't played
  *   TDCReal.team(name)       a team's per-game line + w, l, opp_ppg, or null. Takes the ESPN full or the sheet short name
+ *   TDCReal.playersOf(name)   every player on a team who has played, per game
  *   TDCReal.through()        date of the last game counted
  *   TDCReal.control(host, o) mounts the two-button filter; o.onChange(mode) is optional, the event always fires
  *   TDCReal.ovrReady()       promise: loads scripts/data/ovr_history_2027.json (scripts/snapshot_ovr.py) on first use
@@ -120,6 +121,13 @@
     // the raw season totals (with opp + adj efficiency) and the sheet -> ESPN full name, for KenPom-style tables
     teamRaw: function (name) { return teamRow(name); },
     fullName: function (name) { return (DOC && DOC.teams[name]) ? name : ((DOC && DOC.alias || {})[name] || null); },
+    // everyone who has played for a team this season, per game: [{id, n, gp, mpg, ppg, …}]. Takes the ESPN full or sheet name
+    playersOf: function (name) {
+      if (!DOC) return [];
+      var full = DOC.teams[name] ? name : (DOC.alias || {})[name], out = [];
+      [[DOC.players, true], [DOC.named || {}, false]].forEach(function (S) { Object.keys(S[0]).forEach(function (k) { var t = S[0][k], l = t.t === full && line(t); if (l) { l.id = S[1] ? k : null; l.n = t.n; out.push(l); } }); });
+      return out;
+    },
     team: function (name) {
       var t = teamRow(name); if (!t) return null;
       var l = line(t); if (!l) return null;
