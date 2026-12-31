@@ -82,3 +82,9 @@ window.tdcBandColor = function (hex) {
   }
   return 'rgb(0,0,0)';
 };
+
+// Pages in the new look only (<html data-shell>), and shared files check for it: the team colour as ink on a white page: pale ones (Purdue's gold) are darkened just until they reach 3:1, the rest stay as they are
+if(document.documentElement.hasAttribute('data-shell')) window.tdcTeamInk=function(hex){ var n=parseInt(String(hex||'').slice(1),16); if(isNaN(n)) return hex; var k=[n>>16&255,n>>8&255,n&255];
+  var L=function(){ var f=k.map(function(v){ v/=255; return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4); }); return .2126*f[0]+.7152*f[1]+.0722*f[2]; };
+  for(var i=0;i<40&&1.05/(L()+.05)<2.95;i++) k=k.map(function(v){ return Math.round(v*.96); });
+  return '#'+k.map(function(v){ return ('0'+v.toString(16)).slice(-2); }).join(''); };

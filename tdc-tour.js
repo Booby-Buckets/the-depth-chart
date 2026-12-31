@@ -528,8 +528,13 @@
       { sel:'#feed', t:'Just added', d:'Everything new on the site — players added to rosters, transfers, new tools — newest first.' }
     ],
     'preview.html': [
-      { sel:'#gpSub',  t:'Game preview', d:'A full matchup report for one game: pick the team and opponent in the address (team= and opp=) or open it from a schedule.' },
-      { sel:'#gpHost', t:'The report',   html:bl(G.spread, '<b>Four-factor edges</b> — which side wins shooting, turnovers, rebounding and free throws, and by how much.', '<b>Projected box score</b> — every player\'s line in this game, based on the opponent\'s defense.', '<b>Injuries</b> and who is out.') }
+      { sel:'[data-s="head"] .pv-hd', t:'The game', d:'Who plays, when, and on what channel. The number by a team is our power ranking. Below that are our win chance, projected score, line and total.' },
+      { sel:'[data-s="top"]', t:'Leaders and averages', d:'Who leads each team in points, rebounds, assists, threes, steals and blocks, and how the two teams compare per game. The better number is bold.' },
+      { sel:'[data-s="match"]', t:'How they match up', d:'Each offense against the other defense this season, with where both rank in Division I. Edge shows which team has the advantage, or Even when it is close.' },
+      { sel:'[data-s="rot"]', t:'Rotations', d:'Who plays for each team. Last game\'s starters are above the line and the bench is below, with injured players listed underneath.' },
+      { sel:'[data-s="form"]', t:'Last five games', d:'How each team has been playing. Click a game for its box score.' },
+      { sel:'[data-s="met"]', t:'Records and history', d:'Where each team\'s wins and losses came from, past meetings, and teams they have both played.' },
+      { sel:'[data-s="lines"]', t:'Projected player lines', d:'What we project for every rotation player in this game. The last column compares his points with his usual game.' }
     ],
     'customize.html': [
       { sel:'.cz-controls', t:'Customize', d:'Pick a team to open its Lineup Lab: build your own five, adjust minutes, and see the projected lineup stats change.' },
@@ -840,7 +845,9 @@
   function next(){ if (i >= STEPS.length - 1) { end(); return; } i++; place(); }
   function end(){ if (!W) return; _seq++; W.classList.remove('on'); window.removeEventListener('resize', place); }
   function start(steps){
-    STEPS = steps || TOURS[page()]; if (!STEPS || !STEPS.length) return false;
+    // game.html is the preview until tip-off; sections a game doesn't have (no past meetings) are left out
+    var pv = document.querySelector('.pv [data-s]') && TOURS['preview.html'].filter(function (x) { var e = document.querySelector(x.sel); return e && !e.hidden; });
+    STEPS = steps || pv || TOURS[page()]; if (!STEPS || !STEPS.length) return false;
     ensureDom(); i = 0; W.classList.add('on'); place(); window.addEventListener('resize', place); return true;
   }
   function button(){

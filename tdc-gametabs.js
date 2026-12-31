@@ -57,6 +57,7 @@
     '.gt-pz .ui-panel-head h2{margin:0;}' +
     '.gt-potg .who{display:flex;align-items:center;gap:14px;}' +
     '.gt-potg .who img{width:44px;height:44px;object-fit:contain;flex:none;}' +
+    '.gt-potg .who img.ph{width:64px;height:64px;border-radius:50%;object-fit:cover;object-position:top;background:var(--bg3);}' +
     '.gt-potg .nm{font-family:"Playfair Display",Georgia,serif;font-size:26px;font-weight:800;line-height:1.1;color:var(--text);text-decoration:none;display:block;}' +
     '.gt-potg a.nm:hover{color:var(--accent);}' +
     '.gt-potg .tm{font-size:12.5px;color:var(--text3);margin-top:3px;}' +
@@ -75,7 +76,7 @@
     '.gt-duel td.c{width:76px;text-align:center;font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);}' +
     '.gt-duel .side{display:flex;align-items:center;gap:10px;}.gt-duel td.h .side{flex-direction:row-reverse;}' +
     '.gt-duel .side .who{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600;}' +
-    '.gt-duel td.h .who{text-align:right;}' +
+    '.gt-duel td.h .who{text-align:right;} .gt-duel th.c{width:90px;} .gt-duel .pl{display:block;} .gt-duel .pl + .pl{margin-top:5px;} @media(max-width:640px){.gt-duel .tdc-pbio{display:none;} .gt-duel th.c{width:74px;}}' +
     '.gt-duel .side .who,.gt-duel .side .who a{font:600 13.5px/1.3 Inter,system-ui,sans-serif!important;letter-spacing:0!important;}' +
     '.gt-duel .who a{color:var(--text);text-decoration:none;}.gt-duel .who a:hover{color:var(--accent);}' +
     '.gt-duel .num{flex:none;font:800 18px Inter,system-ui,sans-serif;min-width:26px;text-align:center;font-variant-numeric:tabular-nums;}' +
@@ -86,6 +87,8 @@
     '.gt-mo .k{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);}' +
     '.gt-mo .v{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;font-size:24px;font-weight:800;line-height:1.1;margin-top:6px;}' +
     '.gt-mo .s{font-size:12px;color:var(--text2);margin-top:4px;line-height:1.4;}' +
+    /* navy and black school colours vanish on the dark panel: lift only the ones that are too dark */
+    '@supports (color:oklch(from red l c h)){[data-theme="dark"] .gt-mo .split i{background:oklch(from var(--tc) max(l,.62) c h)!important;}[data-theme="dark"] .gt-potg .rtg{border-color:oklch(from var(--tc,var(--accent)) max(l,.62) c h);}}' +
     '.gt-mo .split{display:flex;height:10px;border-radius:5px;overflow:hidden;margin:14px 0 8px;background:var(--bg2);}' +
     /* Nov 2026 pass (owner didn't like the summary): light panel headers and plain numbers like the player page's Overview, no card inside a card */
     '.ui-panel.pz.gt-pz>.ui-panel-head{background:var(--bg2)!important;color:var(--text)!important;border-color:var(--border)!important;border-bottom:1px solid var(--border)!important;}' +
@@ -263,8 +266,8 @@
     if (!p) return '';
     var n = [['pts', 'PTS'], ['reb', 'REB'], ['ast', 'AST']].concat(+p.stl >= 2 ? [['stl', 'STL']] : []).concat(+p.blk >= 2 ? [['blk', 'BLK']] : []);
     var nm = p.href ? '<a class="nm" href="' + esc(p.href) + '">' + esc(p.name) + '</a>' : '<span class="nm">' + esc(p.name) + '</span>';
-    var sub = [p.team, p.min != null ? p.min + ' min' : '', p.fg ? p.fg + ' FG' : ''].filter(Boolean).map(esc).join(' · ');
-    return panel('Player of the game', '<div class="gt-potg"><div class="who">' + (p.logo ? '<img src="' + esc(p.logo) + '" alt="">' : '') +
+    var sub = [p.team, p.min != null ? p.min + ' min' : '', p.fg ? p.fg + ' FG' : ''].filter(Boolean).map(function (x) { return '<span style="white-space:nowrap">' + esc(x) + '</span>'; }).join(' · ');
+    return panel('Player of the game', '<div class="gt-potg"><div class="who">' + (p.photo || p.logo ? '<img' + (p.photo ? ' class="ph"' : '') + ' src="' + esc(p.photo || p.logo) + '" data-l="' + esc(p.logo || '') + '" alt="" onerror="if(this.dataset.l&&this.className){this.className=\'\';this.src=this.dataset.l}">' : '') +
       '<div style="min-width:0">' + nm + '<div class="tm">' + sub + '</div></div>' +
       (p.rtg != null ? '<div class="rtg" style="--tc:' + esc(p.color || '') + '" title="0–10 game rating from the box score: 5 average · 6.5 strong · 8+ great">' + (+p.rtg).toFixed(1) + '<small>RTG</small></div>' : '') + '</div>' +
       '<div class="nums" style="--n:' + n.length + '">' + n.map(function (x) { return '<div><b>' + (p[x[0]] == null ? '—' : p[x[0]]) + '</b><span>' + x[1] + '</span></div>'; }).join('') + '</div>' +
@@ -278,10 +281,10 @@
       var pl = ps.filter(function (p) { return p[k] != null && (p.min == null || p.min > 0); });
       var v = Math.max.apply(null, pl.map(function (p) { return +p[k] || 0; }).concat([0]));
       var who = pl.filter(function (p) { return (+p[k] || 0) === v; });
-      var sh = function (n) { var w = String(n || '').trim().split(/\s+/); return w.length < 2 ? String(n || '') : w[0][0] + '. ' + w.slice(1).join(' '); };
+      var sh = function (n) { var w = String(n || '').trim().split(/\s+/); return w.length < 2 ? String(n || '') : w[0][0] + '.\u00a0' + w.slice(1).join(' '); };
       var both = function (n) { return '<span class="n-f">' + esc(n) + '</span><span class="n-s">' + esc(sh(n)) + '</span>'; };
       var nm = function (p) { return p.href ? '<a href="' + esc(p.href) + '">' + both(p.name) + '</a>' : both(p.name); };
-      return { v: v, who: !v ? '—' : who.length > 2 ? who.length + ' tied' : who.map(nm).join(', ') };
+      return { v: v, who: !v ? '—' : who.length > 2 ? who.length + ' tied' : who.map(function (p) { return '<span class="pl">' + nm(p) + '</span>'; }).join('') };
     };
     var rows = cats.map(function (c) {
       var a = top(sides[0].players, c[0]), h = top(sides[1].players, c[0]);
@@ -289,7 +292,7 @@
       return '<tr>' + cell(a, h, 'a') + '<td class="c">' + c[1] + '</td>' + cell(h, a, 'h') + '</tr>';
     }).join('');
     var th = function (s, cls) { var lg = s.logo ? '<img src="' + esc(s.logo) + '" alt="">' : ''; return '<th class="' + cls + '">' + (cls === 'a' ? lg + esc(s.name) : esc(s.name) + lg) + '</th>'; };
-    return panel('Team leaders', '<table class="gt-duel"><thead><tr>' + th(sides[0], 'a') + '<th></th>' + th(sides[1], 'h') + '</tr></thead><tbody>' + rows + '</tbody></table>');
+    return panel('Team leaders', '<table class="gt-duel"><thead><tr>' + th(sides[0], 'a') + '<th class="c"></th>' + th(sides[1], 'h') + '</tr></thead><tbody>' + rows + '</tbody></table>');
   }
   // TEAM COMPARISON from the box — sides = [away, home], each {name, players}; the better side of each row reads bold
   function compare(sides) {
@@ -315,7 +318,7 @@
     var lead = M.lead.slice().sort(function (x, y) { return y[1] - x[1]; });
     var other = lead[1][1] > 0 ? esc(nm(lead[1][0])) + ' led by as many as ' + lead[1][1] : esc(nm(lead[1][0])) + ' never led';
     var tot = M.led[0][1] + M.led[1][1] || 1;
-    var split = '<div class="split">' + M.led.map(function (x) { return '<i style="width:' + (100 * x[1] / tot) + '%;background:' + esc(col(x[0])) + '"></i>'; }).join('') + '</div>';
+    var split = '<div class="split">' + M.led.map(function (x) { return '<i style="width:' + (100 * x[1] / tot) + '%;--tc:' + esc(col(x[0])) + ';background:' + esc(col(x[0])) + '"></i>'; }).join('') + '</div>';
     var tiles = [
       ['Largest lead', lead[0][1] > 0 ? lead[0][1] : '—', lead[0][1] > 0 ? '<b>' + esc(nm(lead[0][0])) + '</b> · ' + other : ''],
       ['Best run', M.best ? M.best.p + '–0' : '—', M.best ? '<b>' + esc(nm(M.best.t)) + '</b> · ' + M.when : ''],

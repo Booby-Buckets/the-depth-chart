@@ -59,6 +59,7 @@
     // serif = headings only: every page title (H1) is Playfair, section headings keep it if they had it,
     // and nothing else is (tile values like "Duke" / "Elite Eight" were serif next to sans neighbours)
     if (tag === 'H1' && !NUMERIC.test(text)) {
+      if (document.documentElement.hasAttribute('data-shell')) return;   // the app shell: page titles are Inter
       if (!fam.includes('playfair')) set('font-family', "'Playfair Display', Georgia, serif");
       return;
     }
@@ -87,6 +88,7 @@
         W.push([el, 'border-radius', '0']);
         return;
       }
+      if (document.documentElement.hasAttribute('data-shell') && getComputedStyle(p).overflowX !== 'visible') return;   // an inner panel that clips: wider than it, and the first letters of every row are cut off
     }
   }
   function walk(root, W) {
@@ -250,7 +252,8 @@
     const W = [];
     for (const n of list) if (n.isConnected) { try { walk(n, W); } catch (e) {} }
     apply(W);
-    for (const n of list) if (n.isConnected) { try { scanRows(n.parentElement || n); } catch (e) {} }
+    // each parent once: a redrawn table adds hundreds of rows with the same parent, and scanning it again for every row took seconds on a phone
+    new Set(list.filter(n => n.isConnected).map(n => n.parentElement || n)).forEach(p => { try { scanRows(p); } catch (e) {} });
   }
   function start() {
     if (!mq.matches) return;

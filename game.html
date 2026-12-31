@@ -1,8 +1,8 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-shell>
 <head>
   <script src="tdc-loading.js?v=7"></script>   <!-- first, so it sees every request -->
-  <link rel="stylesheet" href="tdc-a11y.css?v=3">
+  <link rel="stylesheet" href="tdc-a11y.css?v=4">
   <script src="tdc-a11y.js?v=2" defer></script>
   <!-- SEO / social (auto-added) -->
   <meta name="description" content="Advanced college basketball roster rankings, team & player analytics, NIL values, and 2026-27 projections for all of Division I.">
@@ -18,9 +18,12 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
   <meta charset="UTF-8"/>
   <script src="tdc-theme.js?v=5"></script>
+  <script src="tdc-motion.js?v=4"></script>
+  <script src="tdc-glide.js?v=7" defer></script>
+  <script src="tdc-gate.js?v=6"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Box Score — The Depth Chart</title>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700;800&family=Share+Tech+Mono&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <style>
     :root{--green:#1a8c3a;--red:#cc2200;}
     [data-theme="dark"]{}
@@ -28,19 +31,19 @@
     body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;font-weight:500;-webkit-font-smoothing:antialiased;min-height:100vh;}
     a{color:inherit;}
     .nav{display:flex;align-items:center;justify-content:space-between;padding:16px 28px;border-bottom:1px solid var(--border);}
-    .nav-logo{font-family:'Playfair Display',serif;font-weight:800;font-size:19px;text-decoration:none;color:var(--text);}
+    .nav-logo{font-family:var(--font);letter-spacing:-.025em;font-weight:800;font-size:19px;text-decoration:none;color:var(--text);}
     .nav-logo span{color:var(--accent);}
     .theme-toggle{background:none;border:1px solid var(--border2);color:var(--text3);font-size:14px;width:32px;height:32px;cursor:pointer;border-radius:6px;}
     .wrap{max-width:1240px;margin:0 auto;padding:26px 22px 80px;}
-    .back{font-size:12px;font-weight:600;color:var(--text3);text-decoration:none;text-transform:uppercase;letter-spacing:.05em;}
+    .back{display:inline-block;margin-bottom:14px;font-size:13px;font-weight:600;color:var(--text2);text-decoration:none;}
     .back:hover{color:var(--accent);}
     /* matchup header */
     .gh{margin:18px 0 8px;border-bottom:1px solid var(--border);padding-bottom:16px;}
     .gh-meta{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--text3);margin-bottom:12px;}
     .gh-score{display:flex;align-items:center;gap:18px;flex-wrap:wrap;}
     .gh-team{display:flex;align-items:baseline;gap:12px;}
-    .gh-team .nm{font-family:'Playfair Display',serif;font-weight:800;font-size:26px;letter-spacing:-.01em;}
-    .gh-team .pts{font-family:'Playfair Display',serif;font-weight:800;font-size:30px;font-variant-numeric:tabular-nums;}
+    .gh-team .nm{font-family:var(--font);letter-spacing:-.025em;font-weight:800;font-size:26px;letter-spacing:-.01em;}
+    .gh-team .pts{font-family:var(--font);letter-spacing:-.025em;font-weight:800;font-size:30px;font-variant-numeric:tabular-nums;}
     .gh-team.win .nm,.gh-team.win .pts{color:var(--text);}
     .gh-team.lose{opacity:.55;}
     .gh-at{color:var(--text3);font-size:13px;font-weight:700;}
@@ -50,29 +53,17 @@
     /* box tables — the site sheet (tdc-sheets.css); one table per team */
     .bs{margin-top:26px;}
     /* stat strip + tabs: tdc-gametabs.js */
-    /* game flow / rotation: a plain Playfair section title like every other section (the condensed poster title and the
+    /* game flow / rotation: a plain section title like every other section (the condensed poster title and the
        repeated score above the chart came from the standalone crunch-time cards) */
     html body .gf-top{border-bottom:none;padding-bottom:0;margin-bottom:10px;align-items:baseline;}
-    html body .gf-title{font-family:'Playfair Display',serif;font-size:18px;font-weight:800;text-transform:none;letter-spacing:0;font-stretch:normal;line-height:1.2;}
+    html body .gf-title{font-family:var(--font);letter-spacing:-.025em;font-size:18px;font-weight:800;text-transform:none;letter-spacing:0;font-stretch:normal;line-height:1.2;}
     html body .gf-sc{display:none;}
     html body .gf-meta{font-size:10px;letter-spacing:.1em;}
-    .bs-team{font-family:'Playfair Display',serif;font-weight:800;font-size:18px;margin-bottom:8px;}
-    .sheet.bs-sheet tbody tr.totals td{border-top:2px solid var(--border2);}
-    /* the team line and the starters/bench line */
-    .sheet.bs-sheet tfoot td{padding:6px 7px;text-align:right;font-weight:800;font-size:inherit;color:var(--text);font-variant-numeric:tabular-nums;border-top:2px solid var(--border2);background:var(--bg2);white-space:nowrap;}
-    .sheet.bs-sheet tfoot td.l{text-align:left;position:sticky;left:0;z-index:1;}
-    .sheet.bs-sheet tr.bs-bench td{border-top:2px solid var(--border2);}
-    .bs-sc{font-family:Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;margin-left:6px;color:var(--text2);}
-    #gmBox .note{font-size:11.5px;color:var(--text3);line-height:1.5;margin:12px 2px 0;}
-    .bs-name .n-s{display:none;}
-    @media(max-width:640px){.bs-name .n-f{display:none;}.bs-name .n-s{display:inline;white-space:nowrap;}}
-    .sheet .potg-tag{font-size:9px;font-weight:800;letter-spacing:.06em;color:var(--text3);margin-left:6px;}
-    .loading,.err{padding:50px;text-align:center;color:var(--text3);}
     /* Player of the Game: a flat bordered row like the team header's stat strip (owner, Oct 16 2026: match the other pages) */
     .potg-callout{display:flex;align-items:center;gap:14px;margin-top:10px;padding:12px 18px;border:1px solid var(--border);background:var(--bg);border-radius:0;}
     .potg-callout .crown{font-size:20px;}
     .potg-callout .lbl{font-size:9.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--text3);margin-bottom:2px;}
-    .potg-callout .nm{font-family:'Playfair Display',serif;font-weight:800;font-size:17px;}
+    .potg-callout .nm{font-family:var(--font);letter-spacing:-.025em;font-weight:800;font-size:17px;}
     .potg-callout .ln{font-size:12.5px;color:var(--text2);font-variant-numeric:tabular-nums;}
     .potg-callout a{text-decoration:none;color:inherit;}
     .potg-callout .potg-key{margin-left:auto;font-size:11.5px;color:var(--text3);text-align:right;}
@@ -86,9 +77,10 @@
   <!-- new-UI theme layer: navy+blue dark palette (matches index/player); light-mode guard keeps the toggle readable -->
   <link rel="stylesheet" href="tdc-dense.css?v=41"/>
   <link rel="stylesheet" href="tdc-skin.css?v=15"/>
-  <link rel="stylesheet" href="tdc-hq-game.css?v=2"/>
   <link rel="stylesheet" href="tdc-sheets.css?v=6"/>
+  <link rel="stylesheet" href="tdc-column.css?v=4"/>
   <link rel="stylesheet" href="tdc-ui.css?v=18"/>
+  <link rel="stylesheet" href="tdc-shell.css?v=78"/>   <!-- last: the app shell's look -->
   <style>
     :root:not([data-theme="dark"]){background:var(--bg)!important;}
     :root:not([data-theme="dark"]) .tdc-bg{background:var(--bg)!important;}
@@ -105,22 +97,23 @@
   <script src="tdc-pwa.js?v=3" defer></script>
 </head>
 <body data-anim-auto>
-  <script src="tdc-nav.js?v=113"></script>
+  <script src="tdc-nav.js?v=game1"></script>
   <div class="wrap">
     <a class="back" id="backLink" href="#" onclick="history.length>1?history.back():(location.href='index.html');return false;">← Back</a>
-    <div id="content"><div class="loading">Loading box score…</div></div>
+    <div id="content"><div class="loading">Loading the game…</div></div>
   </div>
 
-<script src="team-colors.js?v=12"></script>
-<script src="tdc-teamname.js?v=1"></script>
+<script src="team-colors.js?v=14"></script>
+<script src="tdc-teamname.js?v=game1"></script>
 <script src="tdc-gamehead.js?v=15"></script>
 <script src="tdc-ot.js?v=1"></script>
-<script src="tdc-live.js?v=4"></script>
-<script src="tdc-livegame.js?v=11"></script>
+<script src="tdc-live.js?v=game1"></script>
+<script src="tdc-box.js?v=1"></script>
+<script src="tdc-livegame.js?v=15"></script>
 <script src="tdc-shotchart.js?v=41"></script>
-<script src="tdc-gameflow.js?v=16"></script>
+<script src="tdc-gameflow.js?v=17"></script>
 <script src="tdc-gameonoff.js?v=1"></script>
-<script src="tdc-gametabs.js?v=16"></script>
+<script src="tdc-gametabs.js?v=17"></script>
 <script src="tdc-plays.js?v=1"></script>
 <script src="tdc-fingerprint.js?v=11"></script>
 <script src="tdc-credit.js?v=2"></script>
@@ -159,57 +152,13 @@ function teamRatings(g,SRS){
   const rate=perf=>Math.max(2.0,Math.min(10.0,Math.round((6.3+perf*0.22)*10)/10));
   return {home:hw?rate(res):rate(-res), away:hw?rate(-res):rate(res)};
 }
-// phones get "G. Placide" so a name stays on one line beside the numbers
-function shortPlayer(n){ const w=String(n||'').trim().split(/\s+/); return w.length<2?String(n||''):w[0][0]+'. '+w.slice(1).join(' '); }
-function plink(p){ return `<a class="bs-name" href="player.html?espn=${p.espn_id}&name=${encodeURIComponent(p.player)}"><span class="n-f">${p.player}</span><span class="n-s">${shortPlayer(p.player)}</span></a>`; }
-function statline(p){
-  const bits=[`${N(p.pts)} PTS`,`${N(p.reb)} REB`,`${N(p.ast)} AST`];
-  if(N(p.stl)>=2) bits.push(`${N(p.stl)} STL`);
-  if(N(p.blk)>=2) bits.push(`${N(p.blk)} BLK`);
-  return bits.join(' · ');
+// The box score itself is tdc-box.js (live games use the same one). This turns our rows into its rows.
+function boxTeam(name,players,potgId,pm,ext){
+  const zero=players.filter(p=>!TDCBox.played(p)).map(p=>p.player);
+  return { name, logo:ext.logo, pts:ext.pts, dnp:(ext.dnp||[]).concat(zero),
+    players:players.map(p=>({ id:p.espn_id, name:p.player, starter:p.starter, min:p.min, pts:p.pts, reb:p.reb, oreb:p.oreb, dreb:p.dreb, ast:p.ast, stl:p.stl, blk:p.blk, tov:p.tov, pf:p.pf,
+      fgm:p.fgm, fga:p.fga, tpm:p.tpm, tpa:p.tpa, ftm:p.ftm, fta:p.fta, potg:p.espn_id===potgId, rtg:N(p.min)>0?playerRating(p):null, pm:pm&&pm[String(p.espn_id)]!=null?pm[String(p.espn_id)]:null })) };
 }
-// Box score = the site sheet (tdc-sheets.css), laid out like the scrimmage box (owner, Nov 1 2026: "make it more like
-// our scrimmage ones"): points first, offensive-defensive boards, shooting at the end, +/− from the play-by-play once it
-// loads, * = started, the team line in the footer (so the c0-c4 shading stays within the players). FG/3PT/FT shade by %.
-const pctV=(m,a)=>N(a)>0?(N(m)/N(a)*100).toFixed(1):'';
-// shown % (owner, Nov 11 2026: "add percentages on the box score"): 45.5, 100, or — with no attempts
-const pctTxt=(m,a)=>{ if(!(N(a)>0)) return '<span class="dim">—</span>'; const v=N(m)/N(a)*100; return v===100?'100':v.toFixed(1); };
-const signedPm=v=>v>0?'+'+v:v<0?'−'+Math.abs(v):'0';
-const pmShade=d=>d>=10?' c4':d>=4?' c3':d<=-10?' c0':d<=-4?' c1':'';
-function row(p,tot,isPotg,rating,pm,firstBench){
-  const fg=`${N(p.fgm)}-${N(p.fga)}`, tp=`${N(p.tpm)}-${N(p.tpa)}`, ft=`${N(p.ftm)}-${N(p.fta)}`;
-  const lead=tot?`<td class="l">Team</td>`
-    :`<td class="l nm">${plink(p)}${isPotg?'<span class="potg-tag" title="Player of the Game: highest Game Score on either team">POTG</span>':''}</td>`;
-  const rtg=rating!=null?`<span title="0-10 game rating${tot?' (team: the result vs expected)':''}">${rating.toFixed(1)}</span>`:(tot?'':'—');
-  const pmTd=pm===undefined?'':tot||pm==null?'<td class="dim">'+(tot?'':'—')+'</td>':`<td class="strong${pmShade(pm)}">${signedPm(pm)}</td>`;
-  // shading is for real minutes and real volume: a walk-on's 1 minute or an 0-for-1 from three isn't a red flag
-  const thin=!tot&&N(p.min)<5, dv=thin?' data-v=""':'', vol=(m,a,n)=>N(a)>=n&&!thin?pctV(m,a):'';
-  return `<tr${firstBench?' class="bs-bench"':''}>${lead}<td class="strong"${dv}>${rtg}</td><td>${tot?'':N(p.min)}</td><td class="strong"${dv}>${N(p.pts)}</td>
-    <td${dv}>${N(p.reb)}</td><td class="dim">${N(p.oreb)}-${N(p.dreb)}</td><td${dv}>${N(p.ast)}</td><td>${N(p.stl)}</td><td>${N(p.blk)}</td><td>${N(p.tov)}</td><td class="dim">${N(p.pf)}</td>
-    <td>${fg}</td><td data-v="${vol(p.fgm,p.fga,3)}">${pctTxt(p.fgm,p.fga)}</td><td>${tp}</td><td data-v="${vol(p.tpm,p.tpa,3)}">${pctTxt(p.tpm,p.tpa)}</td><td>${ft}</td><td data-v="${vol(p.ftm,p.fta,3)}">${pctTxt(p.ftm,p.fta)}</td>${pmTd}</tr>`;
-}
-function boxHead(rtgTip,pm){
-  return `<thead><tr><th class="l">Player</th><th data-heat="1" title="${rtgTip}">RTG</th><th data-fit-keep>MIN</th><th data-heat="1">PTS</th>
-      <th data-heat="1">REB</th><th title="Offensive-defensive rebounds">O-D</th><th data-heat="1">AST</th><th>STL</th><th>BLK</th><th>TO</th><th>PF</th>
-      <th data-fit-keep title="Field goals made-attempted">FG</th><th data-heat="1" data-fit-keep title="Field-goal percentage (shaded at 3+ attempts)">FG%</th><th title="Threes made-attempted">3PT</th><th data-heat="1" title="Three-point percentage (shaded at 3+ attempts)">3P%</th><th title="Free throws made-attempted">FT</th><th data-heat="1" title="Free-throw percentage (shaded at 3+ attempts)">FT%</th>${pm?'<th title="Score margin while he was on the floor (from the play-by-play)">+/−</th>':''}</tr></thead>`;
-}
-// one team's block: logo + name heading, the sheet, then who sat (ESPN lists its did-not-play players)
-function tableFor(team,players,potgId,teamRating,pm,ext){
-  ext=ext||{};
-  const played=players.filter(p=>N(p.min)>0||p.min==null), zero=players.filter(p=>p.min!=null&&N(p.min)===0);
-  const sorted=[...played].sort((a,b)=> (b.starter?1:0)-(a.starter?1:0) || N(b.min)-N(a.min));
-  const tot={}; ['min','fgm','fga','tpm','tpa','ftm','fta','reb','oreb','dreb','ast','stl','blk','tov','pf','pts'].forEach(k=>tot[k]=players.reduce((s,p)=>s+N(p[k]),0));
-  const pmOf=p=>pm?(pm[String(p.espn_id)]!=null?pm[String(p.espn_id)]:null):undefined;
-  const dnp=(ext.dnp||[]).concat(zero.map(p=>p.player));
-  const GT=window.TDCGameTabs;
-  const firstBenchAt=sorted.some(p=>p.starter)?sorted.findIndex(p=>!p.starter):-1;
-  return GT.head(esc(ext.name||team)+(ext.pts!=null?`<span class="bs-sc">${N(ext.pts)}</span>`:''), played.length+' played'+(ext.dnp?' · '+dnp.length+' did not play':''), ext.logo)+
-    `<div class="sheet-wrap" style="max-height:none;"><table class="sheet dense freeze bs-sheet">${boxHead('0-10 game rating from the box score (Game Score): 5 ≈ an average game · 6.5 strong · 8+ great',!!pm)}<tbody>
-      ${sorted.map((p,i)=>row(p,false,p.espn_id===potgId,N(p.min)>0?playerRating(p):null,pmOf(p),i===firstBenchAt)).join('')}
-    </tbody><tfoot>${row(tot,true,false,teamRating!=null?teamRating:null,pm?null:undefined)}</tfoot></table></div>`+
-    (ext.dnp?`<div class="gt-dnp"><b>Did not play:</b> ${dnp.length?dnp.map(esc).join(', '):'<span class="none">everyone played</span>'}</div>`:'');
-}
-function shadeBoxes(host){ if(window.tdcSheetHeat) (host||document).querySelectorAll('table.sheet').forEach(t=>tdcSheetHeat(t)); }
 
 // Live mode (tdc-live.js + tdc-livegame.js): a game that isn't final, or isn't in our
 // box_scores yet, is shown from ESPN's live summary and polled every 20s. ?live=1 forces it,
@@ -327,7 +276,6 @@ async function load(afterLive){
     // away team first, then home
     const order=[away,home].filter(t=>byTeam[t]);
     Object.keys(byTeam).forEach(t=>{ if(!order.includes(t)) order.push(t); });
-    const trFor=t=>tr?(t===home?tr.home:t===away?tr.away:null):null;
     // the strip: margin · expected · total · pace · site
     const strip=(()=>{ const mg=N(hs)-N(as_), win=mg>=0?home:away;
       const tm=t=>(byTeam[t]||[]).reduce((a,p)=>{ a.fga+=N(p.fga); a.fta+=N(p.fta); a.tov+=N(p.tov); a.oreb+=N(p.oreb); return a; },{fga:0,fta:0,tov:0,oreb:0});
@@ -346,7 +294,7 @@ async function load(afterLive){
     const look=t=>(window.TDC_GAMEHEAD?TDC_GAMEHEAD.team(t):null)||{};
     const sideOf=t=>({ name:shortNm(t), logo:look(t).logo, color:look(t).color,
       players:(byTeam[t]||[]).map(p=>({ name:p.player, pts:p.pts, reb:p.reb, ast:p.ast, min:p.min, href:href(p) })) });
-    const card=potg?GT.potg({ name:potg.player, href:href(potg), team:shortNm(potg.team), logo:look(potg.team).logo, color:look(potg.team).color,
+    const card=potg?GT.potg({ name:potg.player, href:href(potg), photo:TDCBox.photo(potg.espn_id,160), team:shortNm(potg.team), logo:look(potg.team).logo, color:look(potg.team).color,
       min:potg.min, fg:potg.fga!=null?N(potg.fgm)+'-'+N(potg.fga):'', pts:potg.pts, reb:potg.reb, ast:potg.ast, stl:potg.stl, blk:potg.blk, rtg:playerRating(potg) }):'';
     // THE GAME tab (owner, Nov 2026: box score first, the analysis as a dashboard under it). Chart panels fill in from the
     // play-by-play and drop out when ESPN has none.
@@ -360,16 +308,9 @@ async function load(afterLive){
     // box scores; +/− joins once the play-by-play has been walked
     let PM;
     const ptsOf=t=>t===home?hs:t===away?as_:null;
-    // team switch: opens on the winner; "Both" stacks them
-    let boxSel=order.length===2?(N(ptsOf(order[1]))>N(ptsOf(order[0]))?1:0):'both';
-    const boxSeg=()=>order.length!==2?'':'<div class="gt-seg" role="group" aria-label="Which team">'+order.map((t,i)=>`<button type="button" data-b="${i}">${look(t).logo?`<img src="${esc(look(t).logo)}" alt="">`:''}${esc(shortNm(t))} <b>${N(ptsOf(t))}</b></button>`).join('')+'<button type="button" data-b="both">Both</button></div>';
-    const boxApply=el=>{ el.querySelectorAll('.bs-team').forEach(d=>{ d.hidden=boxSel!=='both'&&String(boxSel)!==d.dataset.t; });
-      el.querySelectorAll('.gt-seg button').forEach(b=>{ const on=b.dataset.b===String(boxSel); b.classList.toggle('on',on); b.setAttribute('aria-pressed',on?'true':'false'); });
-      window.dispatchEvent(new Event('resize')); };   // the phone sheet fit skips hidden tables: let it measure the one just shown
-    const boxDraw=(el,pm)=>{ el.innerHTML=boxSeg()+boxesHtml(pm); shadeBoxes(el); boxApply(el);
-      el.querySelectorAll('.gt-seg button').forEach(b=>{ b.onclick=()=>{ boxSel=b.dataset.b==='both'?'both':+b.dataset.b; boxApply(el); }; }); };
-    const boxesHtml=pm=>order.map((t,i)=>`<div class="bs-team" data-t="${i}">`+tableFor(t,byTeam[t],potgId,trFor(t),pm,{ name:shortNm(t), logo:look(t).logo, pts:ptsOf(t), dnp:DNP?(DNP[t]||[]):null })+'</div>').join('')+
-      '<p class="note">Starters above the line · RTG = 0–10 game rating (team line: the result vs expected)'+(DNP?' · from ESPN’s box until ours posts':'')+'</p>';
+    // opens on the winner's box; "Both" stacks them
+    const BOX={};
+    const boxDraw=(el,pm)=>TDCBox.render(el,order.map(t=>boxTeam(shortNm(t),byTeam[t],potgId,pm,{logo:look(t).logo,pts:ptsOf(t),dnp:DNP&&DNP[t]})),BOX);
     const pmFrom=res=>{ const S=res&&res.R&&res.R.stints; if(!S||!Object.keys(S).length) return null;
       const o={}; Object.keys(S).forEach(id=>{ o[id]=S[id].reduce((a,x)=>a+x.pm,0); }); return o; };
     // TEAM STATS: the scrimmage page's efficiency sheet (shooting · four factors · per possession vs the D-I average)
@@ -390,7 +331,7 @@ async function load(afterLive){
           try{ TDC_GAMEFLOW.renderChart(document.getElementById('gmFlow'),res.G,res.R); }catch(e){ console.error(e); off('gmFlowP'); }
           try{ if(!TDC_GAMEFLOW.renderCourts(document.getElementById('gmShots'),res.G)) off('gmShotsP'); }catch(e){ console.error(e); off('gmShotsP'); }
           try{ if(!TDC_GAMEFLOW.renderLineups(document.getElementById('gmLineups'),res.G,res.R,3)) off('gmLineupsP'); }catch(e){ console.error(e); off('gmLineupsP'); }
-          const nmT=t=>shortNm((res.G.T[t]&&res.G.T[t].name)||t), colT=t=>look((res.G.T[t]&&res.G.T[t].name)||t).color||'var(--text3)';
+          const nmT=t=>(res.G.T[t]&&res.G.T[t].name)||shortNm(t), colT=t=>look((res.G.T[t]&&res.G.T[t].name)||t).color||'var(--text3)';
           const m=document.getElementById('gmMoments'); if(m) try{ m.innerHTML=GT.momentTiles(res.G,res.R,nmT,colT); }catch(e){ console.error(e); } }); }},
       {id:'why',label:'Why it went that way',html:'<div id="rcHost"><div class="loading">Reading the play-by-play…</div></div>'},
       gfTab('flow','Game flow',(el,r)=>TDC_GAMEFLOW.renderFlow(el,r.G,r.R)),
@@ -409,7 +350,7 @@ else document.getElementById('content').innerHTML='<div class="ui-empty"><b>No g
 </script>
   <script src="tdc-sheets.js?v=2"></script>
   <script src="tdc-version.js?v=2"></script>
-  <script src="tdc-tour.js?v=32"></script>
+  <script src="tdc-tour.js?v=game1"></script>
 <script src="tdc-panelize.js?v=24"></script>
 <script>/* one anatomy for every stat section (tdc-panelize.js) */ if(window.TDCPanelize) TDCPanelize.watchPage();</script>
 </body>

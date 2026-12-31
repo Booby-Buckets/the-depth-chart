@@ -237,7 +237,7 @@
     }
     // phones: one type system across every page (tdc-mobile.js; desktop untouched)
     if (window.matchMedia && window.matchMedia('(max-width: 640px)').matches && !document.getElementById('tdc-mobile-js')) {
-      var mj = document.createElement('script'); mj.id = 'tdc-mobile-js'; mj.src = 'tdc-mobile.js?v=24'; document.head.appendChild(mj);
+      var mj = document.createElement('script'); mj.id = 'tdc-mobile-js'; mj.src = 'tdc-mobile.js?v=game1'; document.head.appendChild(mj);
     }
   }
 
@@ -273,6 +273,95 @@
       + '<div class="tdn-menu' + wide + '">' + items + '</div></div>';
   }).join('');
 
+  // ── App shell (tdc-shell.css, Dec 2026): pages with <html data-shell> get one header bar, and on phones app tabs at the
+  // bottom with the section's pages in a strip under the header. Same GROUPS, so nothing is listed twice.
+  // <html data-shell="tabs">: the page has tabs of its own (team.html). It fills the strip with them, and the section's pages go in the More sheet.
+  var SHELL = document.documentElement.hasAttribute('data-shell'), OWN = document.documentElement.getAttribute('data-shell') === 'tabs';
+  // [name, page, outline icon, solid icon for the tab you are on (left out when it is the same shape filled in)]
+  var TABS = [['Scores', 'today.html', '<circle cx="12" cy="12" r="8.9"/><path d="M12 3.1v17.8M3.1 12h17.8M5.8 5.5c1.9 1.7 2.9 3.9 2.9 6.5s-1 4.8-2.9 6.5M18.2 5.5c-1.9 1.7-2.9 3.9-2.9 6.5s1 4.8 2.9 6.5"/>',
+      '<mask id="tdsBall"><circle cx="12" cy="12" r="9.8" fill="#fff" stroke="none"/><path fill="none" stroke="#000" stroke-width="1.5" d="M12 1v22M1 12h22M4 4l1.8 1.5c1.9 1.7 2.9 3.9 2.9 6.5s-1 4.8-2.9 6.5L4 20M20 4l-1.8 1.5c-1.9 1.7-2.9 3.9-2.9 6.5s1 4.8 2.9 6.5L20 20"/></mask><circle cx="12" cy="12" r="9.8" stroke="none" mask="url(#tdsBall)"/>'],
+    ['Rankings', 'index.html', '<rect x="2.9" y="10.6" width="4.2" height="9.9" rx="1.4"/><rect x="9.9" y="3.5" width="4.2" height="17" rx="1.4"/><rect x="16.9" y="13.2" width="4.2" height="7.3" rx="1.4"/>',
+      '<g stroke="none"><rect x="2.2" y="9.8" width="5.6" height="11.6" rx="1.8"/><rect x="9.2" y="2.7" width="5.6" height="18.7" rx="1.8"/><rect x="16.2" y="12.4" width="5.6" height="9" rx="1.8"/></g>'],
+    ['Teams', 'team.html', '<path d="M12 2.9l7.6 2.7v5.9c0 4.6-3 7.9-7.6 9.6-4.6-1.7-7.6-5-7.6-9.6V5.6z"/>'],
+    ['Players', 'roster.html', '<circle cx="12" cy="7.7" r="4"/><path d="M4.3 20.3c.4-3.9 3.5-6.2 7.7-6.2s7.3 2.3 7.7 6.2z"/>'],
+    ['More', '', '<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>']];
+  function pageOf(href) { return href.toLowerCase().split('#')[0].split('?')[0]; }
+  function groupItems(name) {
+    if (name === 'Scores') return GROUPS.filter(function (g) { return typeof g[1] === 'string'; }).map(function (g) { return [g[1], g[0]]; });
+    var g = GROUPS.filter(function (g) { return g[0] === name; })[0]; return g ? g[1].filter(function (t) { return t[0].charAt(0) !== '#'; }) : [];
+  }
+  function shellGroup() {   // the section this page belongs to: a tab's own page first, then the first menu that lists it
+    var own = TABS.filter(function (t) { return t[1] === here; })[0]; if (own) return own[0];
+    if (['game.html', 'scrimmages.html', 'recap.html'].indexOf(here) >= 0) return 'Scores';
+    if (here === 'player.html') return 'Players';
+    return ['Rankings', 'Teams', 'Players', 'Stats', 'More'].filter(function (n) { return groupItems(n).some(function (t) { return pageOf(t[0]) === here; }); })[0] || '';
+  }
+  function motionLabel() { return 'Motion: ' + (TDCMotion.on() ? 'on' : 'off'); }
+  function shellFrame() {
+    var sec = shellGroup(), tab = sec === 'Stats' ? 'More' : sec, link = function (t) {
+      var cur = t[0].toLowerCase() === here + location.search.toLowerCase() || t[0].toLowerCase() === here;
+      return '<a href="' + t[0] + '"' + (cur ? ' aria-current="page"' : '') + '>' + esc(t[1]) + '</a>'; };
+    // One menu, at the bottom (owner, Dec 29 2026: a strip under the header plus a bar at the bottom was confusing). The bar's top row says
+    // where you are and opens the list: the section's pages here, or a page's own sections (it hands them over with TDCShell.here).
+    var pages = !OWN && sec ? groupItems(sec) : [], hasRow = OWN || pages.length > 1;
+    var sheet = document.createElement('div'); sheet.className = 'tds-sheet'; sheet.id = 'tdsSheet';
+    sheet.innerHTML = (hasRow ? '<div role="dialog" data-p="here" aria-label="' + (OWN ? 'Sections' : sec + ' pages') + '">' + (OWN ? '' : '<h2>' + sec + '</h2><div class="tds-grid">' + pages.map(link).join('') + '</div>') + '</div>' : '') +
+      '<div role="dialog" data-p="more" aria-label="More pages">' + (OWN && sec ? '<h2>' + sec + '</h2><div class="tds-grid">' + groupItems(sec).map(link).join('') + '</div>' : '') + '<h2>Stats</h2><div class="tds-grid">' + groupItems('Stats').map(link).join('') + '</div><h2>More</h2><div class="tds-grid">' +
+      groupItems('More').map(link).join('') + '</div><h2>You</h2><div class="tds-grid" data-you></div></div>';
+    var bar = document.createElement('nav'); bar.className = 'tds-tabs'; bar.setAttribute('aria-label', 'Main');
+    bar.innerHTML = TABS.map(function (t) {
+      var body = '<svg viewBox="0 0 24 24" aria-hidden="true"><g class="o">' + t[2] + '</g><g class="f">' + (t[3] || t[2]) + '</g></svg><span>' + t[0] + '</span>', on = t[0] === tab;
+      return t[1] ? '<a href="' + t[1] + '"' + (on ? ' class="on" aria-current="true"' : '') + '>' + body + '</a>'
+        : '<button type="button" aria-expanded="false" aria-controls="tdsSheet"' + (on ? ' class="on"' : '') + '>' + body + '</button>';
+    }).join('');
+    var more = bar.querySelector('button'), row = null;
+    if (hasRow) {
+      var curPage = pages.filter(function (t) { return pageOf(t[0]) === here; })[0];
+      row = document.createElement('button'); row.type = 'button'; row.className = 'tds-here'; row.setAttribute('aria-expanded', 'false'); row.setAttribute('aria-controls', 'tdsSheet');
+      row.innerHTML = '<b>' + esc(curPage ? curPage[1] : OWN ? 'Overview' : sec) + '</b><span>' + (OWN ? 'All sections' : 'All pages') + '</span><i></i>';
+      bar.appendChild(row); document.documentElement.classList.add('tds-2');
+      row.addEventListener('click', function () { open(isOpen('here') ? '' : 'here'); });
+    }
+    document.body.appendChild(sheet); document.body.appendChild(bar);
+    window.TDCShell = { here: function (label, html, pick) {   // label = the section on screen, html = the list, pick(id) = a [data-t] button in it was tapped
+      if (!row) return; row.firstChild.textContent = label;
+      var p = sheet.querySelector('[data-p="here"]'); if (p.__h !== html) { p.__h = html; p.innerHTML = html; } p.__pick = pick; } };
+    // following, theme and sign-out leave the phone header for this sheet; built on open, so it matches who is signed in
+    function you() {
+      var s; try { s = JSON.parse(localStorage.getItem('tdc_session') || 'null'); } catch (e) {}
+      var signedIn = !!(s && s.access_token), dark = document.documentElement.getAttribute('data-theme') === 'dark';
+      sheet.querySelector('[data-you]').innerHTML = link(['following.html', 'Following']) +
+        '<button type="button" data-do="theme">' + (dark ? 'Light mode' : 'Dark mode') + '</button>' +
+        (window.TDCMotion ? '<button type="button" data-do="motion">' + motionLabel() + '</button>' : '') +
+        (signedIn ? link(['profile.html', 'Your profile']) : link(['signin.html', 'Sign in'])) +
+        (signedIn && window.tdcIsOwner && window.tdcIsOwner() ? link(['owner.html', 'Console']) : '') +
+        (signedIn ? '<button type="button" data-do="out">Sign out</button>' : '');
+    }
+    // the tint behind the current tab: --i is the tab it sits on. It moves on the tap, before the next page has loaded
+    var home = TABS.map(function (t) { return t[0]; }).indexOf(tab);
+    function at(i) {
+      bar.classList.toggle('none', i < 0); if (i >= 0) bar.style.setProperty('--i', i);
+      [].forEach.call(bar.children, function (t, n) { t.classList.toggle('on', n === i); });
+    }
+    at(home);
+    bar.addEventListener('click', function (e) { var a = e.target.closest('a'); if (a && !e.metaKey && !e.ctrlKey && !e.shiftKey) at([].indexOf.call(bar.children, a)); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) at(home); });
+    function isOpen(m) { return sheet.classList.contains('open') && sheet.getAttribute('data-mode') === m; }
+    function open(m) {   // 'here', 'more' or '' to close
+      if (m === 'more') you(); if (m) sheet.setAttribute('data-mode', m);
+      sheet.classList.toggle('open', !!m); more.setAttribute('aria-expanded', m === 'more'); if (row) row.setAttribute('aria-expanded', m === 'here'); at(m === 'more' ? TABS.length - 1 : home);
+      if (m === 'here') { var p = sheet.querySelector('[data-p="here"]'), c = p.querySelector('[aria-current]'); p.scrollTop = 0; if (c && c.offsetTop + c.offsetHeight > p.clientHeight - bar.offsetHeight - 30) p.scrollTop = c.offsetTop - 120; }
+    }
+    more.addEventListener('click', function () { open(isOpen('more') ? '' : 'more'); });
+    sheet.addEventListener('click', function (e) {
+      if (e.target === sheet) open('');
+      var s = e.target.closest('[data-t]'); if (s) { var pk = s.closest('[data-p]').__pick; open(''); if (pk) pk(s.getAttribute('data-t')); return; }
+      var act = e.target.getAttribute('data-do');
+      if (act === 'theme') { window.toggleTheme(); you(); } else if (act === 'motion') { TDCMotion.set(!TDCMotion.on()); you(); } else if (act === 'out') window.tdcSignOut();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sheet.classList.contains('open')) { var b = isOpen('here') ? row : more; open(''); b.focus(); } });
+  }
+
   var wrap = document.createElement('div');
   wrap.className = 'tdn-wrap';
   wrap.innerHTML =
@@ -292,6 +381,19 @@
         '<div class="tdn-menu tdn-sp"><input type="search" placeholder="Any player or team, any season" aria-label="Search players and teams" autocomplete="off" autocapitalize="off" spellcheck="false">' +
         '<div class="tdn-sr"><div class="hint">Try “Cooper Flagg”, “Gonzaga”, or add a year: “Duke 2015”.</div></div></div></div>' +
     '</div></div></div>';
+  if (SHELL) {   // one bar: the menus move up beside the logo, search joins the account buttons
+    var top_ = wrap.querySelector('.tdn-top'), row_ = wrap.querySelector('.tdn-row'), srch_ = wrap.querySelector('.tdn-srch');
+    top_.insertBefore(row_, top_.querySelector('.tdn-actions')); top_.querySelector('.tdn-actions').prepend(srch_);
+    wrap.querySelector('.tdn-rowwrap').remove();
+    wrap.querySelector('.tdn-fol').innerHTML = '★<i style="font-style:normal"> Following</i>';
+    if (window.TDCMotion) {   // the motion switch, last in the More menu (phones have it in the More sheet)
+      var mo = document.createElement('button'), menus = wrap.querySelectorAll('.tdn-row .tdn-menu');
+      mo.type = 'button'; mo.className = 'tdn-mo';
+      var say = function () { mo.innerHTML = motionLabel() + '<span>Sliding rows, menus and scores</span>'; };
+      mo.addEventListener('click', function () { TDCMotion.set(!TDCMotion.on()); say(); });
+      say(); menus[menus.length - 1].appendChild(mo);
+    }
+  }
 
   // ── Dropdown behavior: click to toggle, click-outside / Escape to close ──
   function wireMenus() {
@@ -309,6 +411,7 @@
         if (g.classList.contains('open')) { shut(g); return; }
         closeAll(g);
         g.classList.add('open');
+        if (SHELL && !g.classList.contains('tdn-srch')) { m.style.left = ''; if (window.innerWidth > 900) m.style.left = Math.min(0, document.documentElement.clientWidth - 12 - g.getBoundingClientRect().left - m.offsetWidth) + 'px'; }   // a wide menu near the right edge moves left to stay on screen
         if (window.matchMedia('(max-width: 640px)').matches) {
           m.classList.add('tdn-float'); wrap.appendChild(m);
           m.style.maxHeight = Math.max(220, window.innerHeight - Math.round(wrap.getBoundingClientRect().bottom) - 12) + 'px';
@@ -413,6 +516,7 @@
       var go = function () { if (window.TDC_TICKER) TDC_TICKER.mount(tk); };
       if (window.TDC_TICKER) go(); else { var ts = document.createElement('script'); ts.src = 'tdc-ticker.js?v=10'; ts.onload = go; ts.onerror = function () { tk.remove(); }; document.head.appendChild(ts); }
     }
+    if (SHELL && !document.querySelector('.tds-tabs')) shellFrame();
     wireMenus();
     wireSearch();
     upgradeAuth();
@@ -504,7 +608,7 @@
     // the dark variants are mostly white marks, so Clemson, Grand Canyon, Queens vanished and Cincinnati showed a
     // red sliver on the bracket's white tiles (owner, Nov 12 2026). First painted background within 3 parents decides.
     function onLight(img) {
-      for (var el = img.parentElement, i = 0; el && i < 3; el = el.parentElement, i++) {
+      for (var el = SHELL ? img : img.parentElement, i = 0; el && i < (SHELL ? 4 : 3); el = el.parentElement, i++) {   // the logo itself first: the team page's has its own white disc
         var m = /rgba?\(([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?/.exec(getComputedStyle(el).backgroundColor || '');
         if (!m || (m[4] != null && +m[4] < 0.5)) continue;
         return (0.2126 * m[1] + 0.7152 * m[2] + 0.0722 * m[3]) / 255 > 0.75;

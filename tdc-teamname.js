@@ -51,6 +51,10 @@
     });
   }
   function stripMascot(full) {
+// ESPN repeats the name of a few small schools ("Regent Regent Royals"); Walla Walla really is said twice
+    var bare = strip(full); return bare && bare.replace(/^(.+) \1$/, function (m, a) { return a === 'Walla' ? m : a; });
+  }
+  function strip(full) {
     var w = String(full || '').trim().split(/\s+/);
     if (w.length < 2) return full;
     w.pop();

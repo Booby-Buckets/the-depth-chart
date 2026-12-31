@@ -10,7 +10,8 @@
    who shows up in a play without a logged sub-in is put on (dropping whoever has been idle
    longest) so lineups stay at five. */
 (function(){
-  var ESPN='https://site.api.espn.com/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=';
+  var HOSTS=['https://site.api.espn.com','https://site.web.api.espn.com'], SUM='/apis/site/v2/sports/basketball/mens-college-basketball/summary?event=';   // second one if the first refuses (as tdc-live.js)
+  function espn(gid){ return HOSTS.reduce(function(p,h){ return p.then(function(d){ return d||fetch(h+SUM+encodeURIComponent(gid)).then(function(r){ return r.ok?r.json():null; }).catch(function(){ return null; }); }); },Promise.resolve(null)); }
   function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
   function clockSec(c){ var t=(c&&c.displayValue)||'0:00'; if(t.indexOf(':')<0) return parseFloat(t)||0; var a=t.split(':'); return (+a[0])*60+(parseFloat(a[1])||0); }
   function perStart(n){ return n<=2?(n-1)*1200:2400+(n-3)*300; }
@@ -470,7 +471,7 @@
   var cache={};
   async function load(gid){
     if(cache[gid]) return cache[gid];
-    var d=await fetch(ESPN+encodeURIComponent(gid)).then(function(r){ return r.ok?r.json():null; });
+    var d=await espn(gid);
     var G=d&&parse(d); if(!G) return null;
     var out={G:G,R:crunch(G)}; cache[gid]=out; return out;
   }

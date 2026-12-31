@@ -720,17 +720,18 @@
     const H = Object.assign({}, H0, { rating: rateOf(x.home, H0) }), A = Object.assign({}, A0, { rating: rateOf(x.away, A0) });
     const STRETCH = g.TDC_RATINGS.GAP_STRETCH || 1, SIGMA = g.TDC_RATINGS.SIGMA || 11;
     const venue = x.neutral ? 0 : g.TDC_RATINGS.baseHca(A.rating) + (H.hcaOff || 0);
-    let sit = 0;
+    let sit = 0, restH = null, restA = null;
     if (listed) {                                   // rest / road stint only when both slates are known
       const all = allGames();
       const wh = (_walkCache[x.home] = _walkCache[x.home] || walk(x.home, all))[x.date];
       const wa = (_walkCache[x.away] = _walkCache[x.away] || walk(x.away, all))[x.date];
+      if (wh) restH = wh.rest; if (wa) restA = wa.rest;
       if (wh && wa) sit = restPts(wh.rest) - restPts(wa.rest) + stintPts(wh.stint) - stintPts(wa.stint);
     }
     const eff = effLine(x.home, x.away), paceK = eff ? eff.pace / _eff.avgT : 1;
     const margin = tame((H.rating - A.rating) * STRETCH * paceK + venue + sit);
     return { margin: +margin.toFixed(1), p: phi(margin / SIGMA), total: eff ? +eff.total.toFixed(1) : DEFAULT_TOTAL,
-      home: H.team, away: A.team };
+      home: H.team, away: A.team, pace: eff ? +eff.pace.toFixed(1) : null, venue: +venue.toFixed(1), restH, restA };
   }
 
   // shared simulation pieces for the conference-tournament projection (tdc-conftourney.js): the same

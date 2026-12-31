@@ -2,27 +2,28 @@
  * Scoreboard header, win-probability chart over every play (biggest swings marked), scoring
  * runs, recent plays, team stats and the live player box. Live games also get a situation bar
  * (possession, team fouls / bonus, timeouts, momentum, live win probability, last play), a shot chart
- * of every shot and a lead tracker. Polls every 10s while live.
+ * of every shot and a lead tracker. Polls every 10s while live. Before tip-off the page is the game preview
+ * (tdc-preview.js, loaded on demand); it gives way to the live view by itself when the game starts.
  *   TDCLiveGame.mount(host, id, {onFinal})   onFinal() fires once when ESPN marks the game final */
 (function (g) {
   'use strict';
   const L = () => g.TDC_LIVE;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const CSS = `
-  .lg{display:grid;gap:18px;margin-top:16px;font-family:'Inter',system-ui,sans-serif;}
-  .lg-card{border:1px solid var(--border);border-radius:10px;background:var(--bg);padding:16px;min-width:0;}
-  .lg-card h2{font-family:'Playfair Display',serif;font-weight:800;font-size:18px;color:var(--text);margin:0 0 8px;}
+  .lg{display:grid;gap:18px;font-family:'Inter',system-ui,sans-serif;}
+  .lg-card{border:1px solid var(--border);border-radius:var(--r,10px);background:var(--panel,var(--bg));padding:16px;min-width:0;}
+  .lg-card h2{font-family:var(--font,Inter);font-weight:800;font-size:17px;letter-spacing:-.02em;color:var(--text);margin:0 0 8px;}
   .lg-board{display:grid;grid-template-columns:1fr auto 1fr;gap:12px 22px;align-items:center;}
   .lg-team{display:flex;align-items:center;gap:12px;min-width:0;justify-content:flex-end;}
   .lg-team.home{flex-direction:row-reverse;text-align:right;}
   .lg-vs{font-size:22px;font-weight:700;color:var(--text3);}
   .lg-team img{width:48px;height:48px;object-fit:contain;flex:0 0 48px;}
   .lg-tn{min-width:0;}
-  .lg-tn .n{font-family:'Playfair Display',serif;font-weight:800;font-size:22px;line-height:1.15;color:var(--text);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lg-tn .n{font-family:var(--font,Inter);font-weight:800;font-size:22px;letter-spacing:-.025em;line-height:1.15;color:var(--text);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .lg-tn a{color:inherit;text-decoration:none;} .lg-tn a:hover{color:var(--accent);}
   .lg-tn small{display:block;font-size:11.5px;color:var(--text3);font-weight:600;margin-top:2px;}
   .lg-tn .rk{font-family:'Inter',sans-serif;font-size:12px;color:var(--text3);font-weight:700;margin-right:5px;}
-  .lg-sc{margin:0 4px;font-family:'Playfair Display',serif;font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text);}
+  .lg-sc{margin:0 4px;font-family:var(--font,Inter);letter-spacing:-.03em;font-size:38px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--text);}
   .lg-team.lose .lg-sc,.lg-team.lose .n{color:var(--text3);}
   .lg-ps{color:var(--accent);font-size:10px;margin-left:6px;vertical-align:3px;}
   .lg-status{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px 16px;font-size:13px;color:var(--text2);border-top:1px solid var(--border);padding-top:10px;}
@@ -44,20 +45,6 @@
   .lg-run b{font-size:15px;color:var(--text);font-variant-numeric:tabular-nums;min-width:58px;}
   .lg-chip{font:600 12px/1 'Inter',sans-serif;padding:6px 11px;border-radius:999px;border:1px solid var(--border2,var(--border));background:transparent;color:var(--text2);cursor:pointer;margin-top:10px;}
   .lg-chip:hover{color:var(--text);border-color:var(--text3);}
-  /* the player box: both teams side by side, every column only as wide as its numbers */
-  .lg-boxes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start;}
-  @media(max-width:1180px){.lg-boxes{grid-template-columns:minmax(0,640px);}}
-  .lg-boxes .bs{margin:0!important;min-width:0;} .lg-boxes .bs-team{font:800 14px/1.2 'Inter',sans-serif!important;display:flex;align-items:center;gap:7px;margin:0 0 6px!important;padding:0!important;color:var(--text);}
-  .lg-boxes .bs-team img{width:20px;height:20px;object-fit:contain;} .lg-boxes .bs-team b{margin-left:auto;font-size:15px;font-variant-numeric:tabular-nums;}
-  .lg-boxes .sheet-wrap{max-height:none;}
-  .sheet.lg-box{font-size:12px;width:100%;}
-  .sheet.lg-box th{padding:5px 5px!important;font-size:9.5px!important;letter-spacing:0;}
-  .sheet.lg-box td{padding:2px 6px!important;height:30px;line-height:1.15;white-space:nowrap;}
-  .sheet.lg-box th:first-child,.sheet.lg-box td:first-child{padding-left:8px!important;width:1%;}
-  .sheet.lg-box td.big{font-size:12.5px;}
-  .sheet.lg-box td.nm a{font-weight:700;font-size:12.5px;} .sheet.lg-box td.nm .tdc-pbio{font-size:9.5px;line-height:1.1;margin:0;}
-  .sheet.lg-box tr.bench1 td{border-top:2px solid var(--border2);}
-  .sheet.lg-box tfoot td{border-top:2px solid var(--border2);text-align:right;font-weight:800;height:26px;background:var(--bg2);font-variant-numeric:tabular-nums;} .sheet.lg-box tfoot td.l{text-align:left;}
   .lg-err{font-size:12.5px;color:var(--red);}
 
   .lg-sit{border-color:color-mix(in srgb,var(--red) 35%,var(--border));}
@@ -97,8 +84,13 @@
   }
   let _deps = null;
   function deps() {
-    if (!_deps) _deps = loadScript('team-colors.js?v=12').then(() => loadScript('tdc-ratings.js?v=48')).then(() => loadScript('tdc-schedule.js?v=sp6'));
+    if (!_deps) _deps = loadScript('team-colors.js?v=14').then(() => loadScript('tdc-ratings.js?v=48')).then(() => loadScript('tdc-schedule.js?v=game1'));
     return _deps;
+  }
+  let _pre = null;   // what only the preview needs
+  function preDeps() {
+    if (!_pre) _pre = Promise.all([deps()].concat(['tdc-freshman.js?v=pub37', 'tdc-injury.js?v=5', 'tdc-reallines.js?v=9', 'tdc-gate.js?v=6', 'tdc-gamepreview.js?v=1'].map(loadScript)));
+    return _pre;
   }
 
   const periodName = q => q === 1 ? '1st' : q === 2 ? '2nd' : q === 3 ? 'OT' : `${q - 2}OT`;
@@ -107,13 +99,13 @@
   function mount(host, id, opts) {
     opts = opts || {};
     css();
-    host.innerHTML = '<div class="loading">Loading the live game…</div>';
+    host.innerHTML = '<div class="loading">Loading the game…</div>';
     let fetchedAt = 0, updTimer = null;
     const tickUpd = () => { const el = host.querySelector('[data-upd]'); if (!el) return; const s_ = Math.round((Date.now() - fetchedAt) / 1000); el.textContent = `Updated ${s_ < 5 ? 'just now' : s_ + 's ago'} · refreshes every 10 seconds`; };
     updTimer = setInterval(tickUpd, 1000);
-    let game = null, line = undefined, keyOf = {}, showAll = false, finalFired = false, err = null;
+    let game = null, preview = null, line = undefined, keyOf = {}, rankOf = {}, showAll = false, finalFired = false, err = null;
     deps().then(() => {
-      if (g.TDC_RATINGS) g.TDC_RATINGS.get().then(D => { (D.teams || []).forEach(t => { keyOf[t.full] = t.team; }); draw(); }).catch(() => {});
+      if (g.TDC_RATINGS) g.TDC_RATINGS.get().then(D => { (D.teams || []).forEach(t => { keyOf[t.full] = t.team; rankOf[t.full] = t.rank; }); draw(); }).catch(() => {});
     });
     let rz = null, lastW = host.clientWidth;
     g.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (Math.abs(host.clientWidth - lastW) > 30) { lastW = host.clientWidth; draw(); } }, 200); });
@@ -121,13 +113,23 @@
     const stop = L().watchGame(id, (d, e) => {
       if (e) { err = e; if (!game) host.innerHTML = '<div class="err">Couldn’t reach the live feed. Retrying…</div>'; else draw(); return; }
       err = null; game = d;
+      if (d.state === 'pre') { showPreview(d); return; }
+      preview = null;
       if (line === undefined) { line = null; deps().then(() => L().pregame(d)).then(l => { line = l; draw(); }).catch(() => {}); }
       draw();
       if (d.state === 'post' && !finalFired) { finalFired = true; if (opts.onFinal) opts.onFinal(d); }
     });
 
+    // built once; later polls only refresh the time, channel and records, so nothing jumps while it's being read
+    function showPreview(d) {
+      if (preview) { if (preview.update) preview.update(d); return; }
+      preview = {};
+      preDeps().then(() => { if (!game || game.state !== 'pre') return; if (g.TDCPreview) preview = g.TDCPreview.mount(host, game); else { preview = null; host.innerHTML = `<div class="lg">${board()}</div>`; } });
+    }
+
     const sheetKey = t => { const k = keyOf[t.name]; return k && k !== t.name ? k : null; };
-    const nameOf = t => sheetKey(t) || (g.tdcShortSchool ? g.tdcShortSchool(t.name) : '') || t.loc || t.name;
+    const bare = n => g.TDCTeamName && g.TDCTeamName.stripMascot ? g.TDCTeamName.stripMascot(n) : n;   // "Minnesota Morris Cougars" reads "Minnesota Morris"
+    const nameOf = t => sheetKey(t) || (g.tdcShortSchool ? g.tdcShortSchool(bare(t.name)) : '') || t.loc || t.name;
     const teamLink = t => { const k = sheetKey(t); return k ? `<a href="team.html?team=${encodeURIComponent(k)}">${esc(nameOf(t))}</a>` : esc(nameOf(t)); };
 
     function series() {
@@ -162,7 +164,7 @@
       const h = game.home, a = game.away, live = game.state === 'in', fin = game.state === 'post', pre = game.state === 'pre';
       const team = (t, o, home) => `<div class="lg-team${home ? ' home' : ''}${fin && t.score < o.score ? ' lose' : ''}">
         <img src="${esc(t.logo)}" alt="" onerror="this.style.visibility='hidden'">
-        <div class="lg-tn"><span class="n">${t.rank ? `<span class="rk">${t.rank}</span>` : ''}${teamLink(t)}${live && game.poss === t.id ? '<span class="lg-ps" title="Possession">●</span>' : ''}</span>
+        <div class="lg-tn"><span class="n">${rankOf[t.name] ? `<span class="rk" title="Our power ranking">${rankOf[t.name]}</span>` : ''}${teamLink(t)}${live && game.poss === t.id ? '<span class="lg-ps" title="Possession">●</span>' : ''}</span>
           <small>${game.neutral ? 'Neutral' : home ? 'Home' : 'Away'}${t.record ? ' · ' + esc(t.record) : ''}</small></div>
         <div class="lg-sc">${pre ? '–' : (t.score != null ? t.score : '–')}</div></div>`;
       const nq = Math.max(h.halves.length, a.halves.length);
@@ -225,40 +227,17 @@
         <section class="lg-card"><h2>Team stats</h2>${ts}</section></div>`;
     }
 
-    function playerBox() {
-      const order = [game.away, game.home];
-      const idx = (labels, k) => labels.indexOf(k);
-      return order.map(t => {
-        const tp = game.players.find(x => x.id === t.id); if (!tp || !tp.athletes.length) return '';
-        const L_ = tp.labels, v = (a, k) => { const i = idx(L_, k); return i >= 0 ? (a[i] != null ? a[i] : '') : ''; };
-        const split = (x) => { const m = /^(\d+)-(\d+)$/.exec(x || ''); return m ? [+m[1], +m[2]] : [0, 0]; };
-        const rate = st => {
-          if (typeof g.playerRating !== 'function' || !st.length || !(+v(st, 'MIN') > 0)) return null;
-          const [fgm, fga] = split(v(st, 'FG')), [tpm, tpa] = split(v(st, '3PT')), [ftm, fta] = split(v(st, 'FT'));
-          return g.playerRating({ pts: +v(st, 'PTS'), fgm, fga, tpm, tpa, ftm, fta, oreb: +v(st, 'OREB'), dreb: +v(st, 'DREB'), stl: +v(st, 'STL'), ast: +v(st, 'AST'), blk: +v(st, 'BLK'), pf: +v(st, 'PF'), tov: +v(st, 'TO') });
-        };
-        const played = tp.athletes.filter(a => !a.dnp).sort((x, y) => (y.starter ? 1 : 0) - (x.starter ? 1 : 0) || (+v(y.stats, 'MIN') || 0) - (+v(x.stats, 'MIN') || 0));
-        // the site sheet: one line per player, plain numbers shaded within the team (tdcSheetHeat, run in draw());
-        // FG/3PT/FT shade by their percentage; a line under the starters; the Team row sits in the tfoot so the shading skips it
-        const pv = x => { const [m, at] = split(x); return at > 0 ? (m / at * 100).toFixed(1) : ''; };
-        const stat = (st, k, cls) => `<td${cls || ''}>${esc(v(st, k))}</td>`;
-        const shoot = (st, k, cls) => `<td${cls || ''} data-v="${pv(v(st, k))}">${esc(v(st, k))}</td>`;
-        const bench1 = played.some(a => a.starter) ? played.findIndex(a => !a.starter) : -1;   // a line under the starters (same as a final's box)
-        const rows = played.map((a, i) => {
-          const r = rate(a.stats);
-          return `<tr${i === bench1 && i > 0 ? ' class="bench1"' : ''}><td class="l nm"><a href="player.html?espn=${esc(a.id)}&name=${encodeURIComponent(a.name)}">${esc(a.name)}</a></td>
-            <td title="0-10 game rating so far">${r == null ? '' : r.toFixed(1)}</td>${stat(a.stats, 'MIN')}<td class="big">${esc(v(a.stats, 'PTS'))}</td>
-            ${stat(a.stats, 'REB')}${stat(a.stats, 'AST')}${shoot(a.stats, 'FG')}${shoot(a.stats, '3PT')}${shoot(a.stats, 'FT')}
-            ${stat(a.stats, 'STL')}${stat(a.stats, 'BLK')}${stat(a.stats, 'TO')}${stat(a.stats, 'PF')}</tr>`;
-        }).join('');
-        const T = tp.totals || [], S = ' class="strong"';
-        const tot = T.length ? `<tr class="totals"><td class="l strong">Team</td><td></td><td></td><td class="big">${esc(v(T, 'PTS'))}</td>
-          ${stat(T, 'REB', S)}${stat(T, 'AST', S)}${shoot(T, 'FG', S)}${shoot(T, '3PT', S)}${shoot(T, 'FT', S)}${stat(T, 'STL', S)}${stat(T, 'BLK', S)}${stat(T, 'TO', S)}${stat(T, 'PF', S)}</tr>` : '';
-        const th = (l, heat, tip) => `<th${heat ? ` data-heat="${heat}"` : ''}${tip ? ` title="${tip}"` : ''}>${l}</th>`;
-        return `<div class="bs"><div class="bs-team">${t.logo ? `<img src="${esc(t.logo)}" alt="">` : ''}${esc(nameOf(t))}${t.score != null ? `<b>${esc(t.score)}</b>` : ''}</div><div class="sheet-wrap"><table class="sheet dense freeze lg-box"><thead><tr>
-          <th class="l">Player</th>${th('RTG', 1, '0-10 game rating so far, same scale as the player pages')}<th data-fit-keep>Min</th><th data-heat="1" data-fit-keep>Pts</th>${th('Reb', 1)}${th('Ast', 1)}<th data-heat="1" data-fit-keep title="Field goals made-attempted, shaded by FG%">FG</th>${th('3PT', 1, 'Threes made-attempted, shaded by 3P%')}${th('FT', 1, 'Free throws made-attempted, shaded by FT%')}
-          ${th('Stl', 1)}${th('Blk', 1)}${th('TO', -1)}${th('PF', -1)}</tr></thead><tbody>${rows}</tbody>${tot ? `<tfoot>${tot}</tfoot>` : ''}</table></div></div>`;
-      }).join('');
+    // the box score is the finished game's (tdc-box.js), filled from ESPN's live rows
+    const BOX = {};   // which team shows and how far the table is scrolled: kept through every refresh
+    function boxTeams() {
+      return [game.away, game.home].map(t => {
+        const tp = game.players.find(x => x.id === t.id) || { labels: [], athletes: [] };
+        const read = st => { const v = k => { const i = tp.labels.indexOf(k); return i >= 0 && st[i] != null ? st[i] : ''; }, n = k => parseFloat(v(k)) || 0, two = k => { const m = /^(\d+)-(\d+)$/.exec(v(k)); return m ? [+m[1], +m[2]] : [0, 0]; };
+          const [fgm, fga] = two('FG'), [tpm, tpa] = two('3PT'), [ftm, fta] = two('FT');
+          return { min: n('MIN'), pts: n('PTS'), reb: n('REB'), oreb: n('OREB'), dreb: n('DREB'), ast: n('AST'), stl: n('STL'), blk: n('BLK'), tov: n('TO'), pf: n('PF'), fgm, fga, tpm, tpa, ftm, fta }; };
+        const players = tp.athletes.filter(a => !a.dnp).map(a => { const p = read(a.stats); return Object.assign(p, { id: a.id, name: a.name, starter: a.starter, rtg: p.min > 0 && typeof g.playerRating === 'function' ? g.playerRating(p) : null }); });
+        return { name: nameOf(t), logo: t.logo, pts: t.score, players, tot: tp.totals && tp.totals.length ? read(tp.totals) : null, dnp: game.state === 'post' ? tp.athletes.filter(a => a.dnp).map(a => a.name) : null };
+      });
     }
 
     function feed() {
@@ -397,13 +376,13 @@
     }
 
     function draw() {
-      if (!game) return;
+      if (!game || game.state === 'pre') return;
       document.title = `${nameOf(game.away)} at ${nameOf(game.home)} — ${game.state === 'in' ? 'Live' : 'Box Score'}`;
       const hasPlays = game.plays.length > 0;
-      const pbox = playerBox();
-      host.innerHTML = `<div class="lg">${board()}${situation()}${pbox ? `<section class="lg-card" id="lgBox"><h2>${game.state === 'in' ? 'Live box score' : 'Box score'}</h2><div class="lg-boxes">${pbox}</div></section>` : ''}${hasPlays ? `<section class="lg-card"><h2>Lead tracker</h2>${leadTiles()}</section>` : ''}${court()}${hasPlays || game.state !== 'pre' ? chart() : ''}${hasPlays ? sidebars() : ''}${feed()}</div>`;
+      const teams = boxTeams(), pbox = g.TDCBox && teams.some(t => t.players.length);
+      host.innerHTML = `<div class="lg">${board()}${situation()}${pbox ? `<section class="lg-card" id="lgBox"><h2>${game.state === 'in' ? 'Live box score' : 'Box score'}</h2><div id="lgBoxes"></div></section>` : ''}${hasPlays ? `<section class="lg-card"><h2>Lead tracker</h2>${leadTiles()}</section>` : ''}${court()}${hasPlays || game.state !== 'pre' ? chart() : ''}${hasPlays ? sidebars() : ''}${feed()}</div>`;
       fetchedAt = Date.now(); tickUpd();
-      if (g.tdcSheetHeat) host.querySelectorAll('table.lg-box').forEach(t => g.tdcSheetHeat(t));
+      if (pbox) g.TDCBox.render(host.querySelector('#lgBoxes'), teams, BOX);
     }
     return { stop: () => { stop(); clearInterval(updTimer); } };
   }
