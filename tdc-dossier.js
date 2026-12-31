@@ -170,7 +170,7 @@ window.TDC_DOSSIER = (function(){
     const shClock=shots.filter(s=>s.sec_left!=null), myClutch=shClock.filter(isClutch), myRest=shClock.filter(s=>!isClutch(s));
     if(myClutch.length>=6){
       const tid=(shots.find(s=>s.team_id!=null)||{}).team_id; let tm=[];
-      if(tid!=null){ try{ tm=await fetch(`${SB_URL}/rest/v1/shots?team_id=eq.${tid}&season_year=eq.2026&select=sec_left,home_score,away_score,period,made,sv&limit=8000`,{headers:SH()}).then(r=>r.ok?r.json():[]); }catch(e){} }
+      if(tid!=null){ try{ tm=await tdcAll(`${SB_URL}/rest/v1/shots?team_id=eq.${tid}&season_year=eq.2026&select=sec_left,home_score,away_score,period,made,sv&order=id.asc`,SH()); }catch(e){} }
       const tmC=tm.filter(s=>s.sec_left!=null), tCl=tmC.filter(isClutch), tRe=tmC.filter(s=>!isClutch(s));
       const shCl=tCl.length?myClutch.length/tCl.length*100:null, shRe=tRe.length?myRest.length/tRe.length*100:null;
       const efgCl=efgSh(myClutch),efgRe=efgSh(myRest), uD=(shCl!=null&&shRe!=null)?shCl-shRe:0, eD=(efgCl!=null&&efgRe!=null)?efgCl-efgRe:0;

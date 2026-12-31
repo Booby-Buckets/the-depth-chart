@@ -73,7 +73,8 @@
       } else if (b.c === 'shots' || b.c === 'look') {
         (g.TDC_SHOTCHART ? Promise.resolve() : loadScript('tdc-shotchart.js?v=36')).then(function () {   // never swap in a second copy over the page's own
           var k = b.tid + '|' + (b.season || SHOT_SEASON);
-          SHOTS[k] = SHOTS[k] || fetch(SB + '/rest/v1/shots?team_id=eq.' + b.tid + '&season_year=eq.' + (b.season || SHOT_SEASON) + '&select=x,y,made,sv,dist,game_id&limit=8000', { headers: g.tdcH ? tdcH() : H(true) }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+          var su = SB + '/rest/v1/shots?team_id=eq.' + b.tid + '&season_year=eq.' + (b.season || SHOT_SEASON) + '&select=x,y,made,sv,dist,game_id';
+          SHOTS[k] = SHOTS[k] || (g.tdcAll ? tdcAll(su + '&order=id.asc') : fetch(su + '&limit=8000', { headers: g.tdcH ? tdcH() : H(true) }).then(function (r) { return r.ok ? r.json() : []; })).catch(function () { return []; });
           SHOTS[k].then(function (rows) {
             if (!rows || rows.length < 40) { body.innerHTML = '<div class="fd-muted">' + (tok() ? 'Shot charts are part of Pro.' : 'Sign in with Pro to see this shot chart.') + '</div>'; return; }
             if (g.TDC_SHOTCHART) TDC_SHOTCHART.render(body, rows, { subtitle: b.team, kind: 'team', season: b.season || SHOT_SEASON, mode: b.c === 'look' ? 'look' : 'zones', compact: !full });

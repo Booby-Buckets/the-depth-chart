@@ -97,7 +97,7 @@
   }
   let _deps = null;
   function deps() {
-    if (!_deps) _deps = loadScript('team-colors.js?v=12').then(() => loadScript('tdc-ratings.js?v=44')).then(() => loadScript('tdc-schedule.js?v=sp6'));
+    if (!_deps) _deps = loadScript('team-colors.js?v=12').then(() => loadScript('tdc-ratings.js?v=48')).then(() => loadScript('tdc-schedule.js?v=sp6'));
     return _deps;
   }
 

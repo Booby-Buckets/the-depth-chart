@@ -184,6 +184,21 @@ window.TDC_PAYWALL_ENABLED = false;
   // Used for reads of plan-gated tables (e.g. `shots`) so Supabase can check the caller's
   // plan via RLS. Safe for public tables too — the authenticated role keeps public read.
   // Call at fetch time (not captured once) so the token is always fresh.
+  /* Every row of a query. Supabase answers 1,000 rows at most, whatever `limit` asks for, so a season of team shots
+   * (about 2,200) came back less than half full and the charts were drawn from that. `url` must sort by something unique
+   * (order=id.asc) and carry no limit. A failed page throws: a chart from part of the rows looks right and is wrong. */
+  window.tdcAll = function (url, headers) {
+    var PAGE = 1000, get = function (from) {
+      return fetch(url + '&limit=' + PAGE + '&offset=' + from, { headers: Object.assign({}, headers || window.tdcH(), from ? {} : { Prefer: 'count=exact' }) }).then(function (r) {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json().then(function (rows) { return { rows: rows, total: +String(r.headers.get('content-range') || '').split('/')[1] || 0 }; });
+      });
+    };
+    return get(0).then(function (first) {
+      var rest = []; for (var o = PAGE; o < first.total; o += PAGE) rest.push(get(o));
+      return Promise.all(rest).then(function (more) { return more.reduce(function (all, m) { return all.concat(m.rows); }, first.rows); });
+    });
+  };
   window.tdcH = function () {
     try { var s = get(); return { apikey: KEY, Authorization: 'Bearer ' + ((s && s.access_token) || KEY) }; }
     catch (e) { return { apikey: KEY, Authorization: 'Bearer ' + KEY }; }

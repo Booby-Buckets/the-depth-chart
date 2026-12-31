@@ -21,10 +21,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Team Report — The Depth Chart</title>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,800;1,700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
-  <script src="auth.js?v=photos2"></script>
+  <script src="auth.js?v=all1"></script>
   <script src="tdc-gate.js?v=6" data-gate="coach" data-label="Team Report"></script>
   <script src="team-colors.js?v=13"></script>
-  <script src="tdc-ratings.js?v=47"></script>
+  <script src="tdc-ratings.js?v=48"></script>
   <script src="tdc-teamlink.js?v=2"></script>
   <script src="tdc-projgrade.js?v=disp1"></script>
   <script src="tdc-histguard.js?v=2"></script>
@@ -251,7 +251,7 @@ async function shots(row, y, tid, gen){
   const hostO=el('trShotO'), hostD=el('trShotD'); if(!hostO||!hostD) return;
   if(!tid){ hostO.innerHTML=hostD.innerHTML='<div class="tr-muted">No shot data for this team.</div>'; return; }
   const [off, games]=await Promise.all([
-    get(`shots?team_id=eq.${tid}&season_year=eq.${y}&select=x,y,made,sv,dist,stype,espn_id,game_id&limit=8000`, tdch()),
+    tdcAll(`${SB_URL}/rest/v1/shots?team_id=eq.${tid}&season_year=eq.${y}&select=x,y,made,sv,dist,stype,espn_id,game_id&order=id.asc`, tdch()).catch(()=>[]),
     get(`games?or=(home.eq.${encodeURIComponent(row.full)},away.eq.${encodeURIComponent(row.full)})&season_year=eq.${y}&select=id&limit=60`)]);
   if(gen!==_gen) return;
   let names={};
@@ -260,7 +260,7 @@ async function shots(row, y, tid, gen){
   if(gen!==_gen) return;
   TDC_SHOTCHART.render(hostO, off||[], {subtitle:row.full, names, kind:'team', season:y});
   let def=[];
-  if(games&&games.length){ def=await get(`shots?game_id=in.(${games.map(g=>g.id).join(',')})&team_id=neq.${tid}&select=x,y,made,sv,dist,stype,game_id&limit=12000`, tdch()); }
+  if(games&&games.length){ def=await tdcAll(`${SB_URL}/rest/v1/shots?game_id=in.(${games.map(g=>g.id).join(',')})&team_id=neq.${tid}&select=x,y,made,sv,dist,stype,game_id&order=id.asc`, tdch()).catch(()=>[]); }
   if(gen!==_gen) return;
   TDC_SHOTCHART.render(hostD, def||[], {subtitle:'Opponents vs '+row.full, kind:'team', season:y});
 }

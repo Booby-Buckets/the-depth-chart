@@ -17,9 +17,10 @@ window.TDC_TEAMSIT = (function () {
   var is3 = function (s) { return s.sv === 3; }, isRim = function (s) { return /layup|dunk|tip/.test((s.stype || '').toLowerCase()); };
   var rate = function (a, fn) { return a.length ? a.filter(fn).length / a.length * 100 : 0; };
 
+  // `path` must sort by something unique, or pages repeat and skip rows
   async function fetchAll(path) {
     var out = [], from = 0, PG = 1000;
-    for (var i = 0; i < 14; i++) {
+    for (;;) {   // until a short page: a 14-page cap dropped the newest seasons
       var r; try { r = await fetch(SB + path, { headers: Object.assign({}, (window.tdcH?window.tdcH():H), { 'Range-Unit': 'items', 'Range': from + '-' + (from + PG - 1) }) }); } catch (e) { break; }
       if (!r.ok) break; var b = await r.json(); out = out.concat(b); if (b.length < PG) break; from += PG;
     }
@@ -159,12 +160,12 @@ window.TDC_TEAMSIT = (function () {
   async function section(row) {
     if (!row || !row.full) return '';
     var tid = await resolveTid(row); if (tid == null) return '';
-    var off = await fetchAll('/rest/v1/shots?team_id=eq.' + tid + '&sec_left=not.is.null&select=game_id,espn_id,made,sv,stype,period,sec_left,home_score,away_score,season_year&order=season_year');
+    var off = await fetchAll('/rest/v1/shots?team_id=eq.' + tid + '&sec_left=not.is.null&select=game_id,espn_id,made,sv,stype,period,sec_left,home_score,away_score,season_year&order=season_year.asc,id.asc');
     if (off.length < 60) return '';
     var gids = Object.keys(off.reduce(function (a, s) { if (s.game_id != null) a[s.game_id] = 1; return a; }, {}));
     var def = [], side = {}, i, chunk;
     for (i = 0; i < gids.length; i += 80) { chunk = gids.slice(i, i + 80);
-      def = def.concat(await fetchAll('/rest/v1/shots?game_id=in.(' + chunk.join(',') + ')&team_id=neq.' + tid + '&sec_left=not.is.null&select=game_id,period,sec_left,made,sv,home_score,away_score,season_year'));
+      def = def.concat(await fetchAll('/rest/v1/shots?game_id=in.(' + chunk.join(',') + ')&team_id=neq.' + tid + '&sec_left=not.is.null&select=game_id,period,sec_left,made,sv,home_score,away_score,season_year&order=id.asc'));
     }
     for (i = 0; i < gids.length; i += 80) { chunk = gids.slice(i, i + 80);
       try { var gs = await fetch(SB + '/rest/v1/games?id=in.(' + chunk.join(',') + ')&select=id,home_id,away_id', { headers: H }).then(function (r) { return r.ok ? r.json() : []; });

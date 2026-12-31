@@ -280,7 +280,9 @@
       fetch(SB+'/rest/v1/teams?select=name,conf,conference,head_coach,coach&limit=500',{headers:H}).then(r=>r.json()),
       fetchPaged(SB+'/rest/v1/players?name=neq.%E2%80%94&select=name,team,espn_id,yr,class_year,tdc_grade,mpg,ppg,rpg,depth_order,is_injured,hometown&order=id.asc'),
       fetchPaged(SB+'/rest/v1/player_advanced?season_year=eq.2026&espn_id=not.is.null&select=espn_id,team,ts_pct,efg_pct,tp_pct,ft_pct,pts40,reb40,ast40,usg_pct,ast_pct,tov_pct,orb_pct,drb_pct,stl_pct,blk_pct,ti40&order=espn_id.asc'),
-      fetch(SB+'/rest/v1/team_seasons?season_year=in.(2024,2025,2026)&select=season_year,team,conference,srs,tier&order=season_year.desc,team.asc&limit=2000',{headers:H}).then(r=>r.json()),
+      // three seasons are 1,093 rows and one request returns 1,000 at most, which left 93 teams (South Carolina Upstate to
+      // Youngstown State) without their 2023-24 rating: two requests, and a failed one throws like the single one did
+      Promise.all(['in.(2025,2026)','eq.2024'].map(y=>fetch(SB+'/rest/v1/team_seasons?season_year='+y+'&select=season_year,team,conference,srs,tier&order=season_year.desc,team.asc',{headers:H}).then(r=>{ if(!r.ok) throw new Error('team_seasons HTTP '+r.status); return r.json(); }))).then(a=>a[0].concat(a[1])),
       fetch('scripts/data/team_hca.json?v=c2').then(r=>r.ok?r.json():null).catch(()=>null),
       fetch('data/coach-careers.json').then(r=>r.ok?r.json():null).catch(()=>null),
       fetch('scripts/data/shot_genome_players.json').then(r=>r.ok?r.json():null).catch(()=>null),

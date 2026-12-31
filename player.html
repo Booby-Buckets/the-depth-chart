@@ -4,7 +4,7 @@
   <link rel="stylesheet" href="tdc-a11y.css?v=3">
   <script src="tdc-a11y.js?v=2" defer></script>
   <script src="tdc-loading.js?v=7"></script>   <!-- first, so it sees every request -->
-  <script src="auth.js?v=photos2"></script>
+  <script src="auth.js?v=all1"></script>
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
   <script src="tdc-pos.js"></script>
   <script src="team-colors.js?v=13"></script>
@@ -30,7 +30,7 @@
   <script src="tdc-proj.js?v=fast1"></script>
   <script src="tdc-freshman.js?v=pub37"></script>
   <script src="tdc-injury.js?v=5"></script>
-  <script src="tdc-ratings.js?v=47"></script>
+  <script src="tdc-ratings.js?v=48"></script>
   <script src="tdc-histguard.js?v=2"></script>
   <script src="tdc-glossary.js?v=18"></script>
   <script src="tdc-nba.js?v=1"></script>
@@ -1079,7 +1079,7 @@ body{background:transparent!important;}
   <!-- Dense "spreadsheet" reskin (dark-first) — matches the index + team page -->
   <link rel="stylesheet" href="tdc-dense.css?v=41"/>
   <link rel="stylesheet" href="tdc-player-dense.css?v=27"/>
-  <script src="tdc-dossier.js?v=ui2" defer></script>
+  <script src="tdc-dossier.js?v=all1" defer></script>
   <script src="tdc-roles.js?v=fast1" defer></script>
   <script src="tdc-devpath.js?v=ui1" defer></script>
   <!-- ===== Clean skin (2026): loaded LAST so it wins over dense CSS. Neutral base +
@@ -2129,7 +2129,7 @@ async function loadOffenseView(){
       // normalized name, robust to ast_name format drift.
       var teamId=_dnaModeTeamId(shots);
       if(name && teamId!=null){
-        var teamShots=await fetch(SB+'/rest/v1/shots?team_id=eq.'+teamId+'&season_year=eq.'+_dnaYear()+'&ast_name=not.is.null&select=sv,ast_name&limit=8000',{headers:_sh}).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];});
+        var teamShots=await tdcAll(SB+'/rest/v1/shots?team_id=eq.'+teamId+'&season_year=eq.'+_dnaYear()+'&ast_name=not.is.null&select=sv,ast_name&order=id.asc',_sh).catch(function(){return [];});
         assists=teamShots.filter(function(s){ return _dnaNameMatch(s.ast_name, name); });
       }
     }
@@ -2221,7 +2221,7 @@ async function loadDefenseView(){
       var gids=[]; var seen={}; ps.forEach(function(s){ if(s.game_id!=null&&!seen[s.game_id]){seen[s.game_id]=1;gids.push(s.game_id);} });
       gids=gids.slice(0,45);
       if(teamId!=null && gids.length){
-        var opp=await fetch(SB+'/rest/v1/shots?game_id=in.('+gids.join(',')+')&team_id=neq.'+teamId+'&select=made,sv,stype&limit=14000',{headers:_sh}).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];});
+        var opp=await tdcAll(SB+'/rest/v1/shots?game_id=in.('+gids.join(',')+')&team_id=neq.'+teamId+'&select=made,sv,stype&order=id.asc',_sh).catch(function(){return [];});
         if(opp.length){ oppZones=_dnaShotZones(opp); oppGames=gids.length; }
       }
     }
@@ -5588,7 +5588,7 @@ async function renderBetting(){
     if(!_BET.box.length){ el.innerHTML='<div class="bet-empty">No box-score history yet — prop analysis needs games played.</div>'; return; }
     if(!_BET.ts){
       var yrs=[]; _BET.box.forEach(function(b){ if(yrs.indexOf(b.season_year)<0) yrs.push(b.season_year); });
-      var tr=await fetch(SB+'/rest/v1/team_seasons?season_year=in.('+yrs.join(',')+')&select=season_year,team,srs,tier,conference',{headers:H}).then(function(r){return r.ok?r.json():[];}).catch(function(){return [];});
+      var tr=await tdcAll(SB+'/rest/v1/team_seasons?season_year=in.('+yrs.join(',')+')&select=season_year,team,srs,tier,conference&order=season_year.asc,team.asc',H).catch(function(){return [];});
       var m={}; tr.forEach(function(t){ (m[t.season_year]=m[t.season_year]||{})[t.team]=t; });
       _BET.ts=m;
     }
@@ -5708,14 +5708,14 @@ function _betPanelShots(){
 async function _betLoadShots(espn){
   try{
     var HH=(window.tdcH?tdcH():H);
-    var sh=await fetch(SB+'/rest/v1/shots?espn_id=eq.'+espn+'&select=game_id,season_year,x,y,made,sv,dist,team_id&order=id.asc&limit=3000',{headers:HH}).then(function(r){return r.ok?r.json():[];});
+    var sh=await tdcAll(SB+'/rest/v1/shots?espn_id=eq.'+espn+'&select=game_id,season_year,x,y,made,sv,dist,team_id&order=id.asc',HH);   // a career can pass 1,000 shots
     _BET.shots=Array.isArray(sh)?sh:[]; _BET.shotsTried=true;
     if(_BET.shots.length){
       var tc={}; _BET.shots.forEach(function(s){ if(s.team_id!=null) tc[s.team_id]=(tc[s.team_id]||0)+1; });
       var tid=Object.keys(tc).sort(function(a,b){return tc[b]-tc[a];})[0]; _BET.teamId=tid;
       var gids=[]; _BET.shots.forEach(function(s){ if(gids.indexOf(s.game_id)<0) gids.push(s.game_id); });
       if(tid&&gids.length){
-        var ts=await fetch(SB+'/rest/v1/shots?team_id=eq.'+tid+'&game_id=in.('+gids.join(',')+')&select=game_id,espn_id,id&order=id.asc&limit=8000',{headers:HH}).then(function(r){return r.ok?r.json():[];});
+        var ts=await tdcAll(SB+'/rest/v1/shots?team_id=eq.'+tid+'&game_id=in.('+gids.join(',')+')&select=game_id,espn_id,id&order=id.asc',HH);
         var firstBy={}; ts.forEach(function(s){ if(firstBy[s.game_id]==null) firstBy[s.game_id]=s.espn_id; });
         var freq={}, myFirst=0, keys=Object.keys(firstBy);
         keys.forEach(function(g){ var p=firstBy[g]; freq[p]=(freq[p]||0)+1; if(String(p)===String(espn)) myFirst++; });

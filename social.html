@@ -6,14 +6,14 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Social Studio — The Depth Chart</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
-  <script src="auth.js?v=photos2"></script>
+  <script src="auth.js?v=all1"></script>
   <script src="tdc-theme.js?v=5"></script>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@700;800&family=Barlow:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
   <script src="team-colors.js?v=13"></script>
   <script src="tdc-injury.js?v=5"></script>
   <script src="tdc-freshman.js?v=pub37"></script>
   <script src="tdc-projgrade.js?v=disp1"></script>
-  <script src="tdc-ratings.js?v=47"></script>
+  <script src="tdc-ratings.js?v=48"></script>
   <script src="tdc-archetypes.js?v=7"></script>
   <script src="tdc-awards.js?v=11"></script>
   <!-- NBA Big Board (same engine + inputs as draft.html / mock-draft.html) -->
@@ -2292,9 +2292,9 @@
   async function sbGet(path){ var h=window.tdcH?tdcH():{ apikey:KEY, Authorization:'Bearer '+KEY }; var r=await fetch(SB+'/rest/v1/'+path,{ headers:h }); return r.ok?r.json():[]; }
   async function teamShots(team,season){ var k=team+'|'+season; if(SHOTS[k]) return SHOTS[k];
     await ratings(); var tr=teamRow(team), lg=logoUrl(team), m=lg&&lg.match(/\/(\d+)\.png/), tid=m?m[1]:null; if(!tid||!tr) throw new Error('Unknown team: '+team);
-    var off=await sbGet('shots?team_id=eq.'+tid+'&season_year=eq.'+season+'&select=x,y,made,sv,dist&limit=8000'), def=[];
+    var off=await tdcAll(SB+'/rest/v1/shots?team_id=eq.'+tid+'&season_year=eq.'+season+'&select=x,y,made,sv,dist&order=id.asc').catch(function(){ return []; }), def=[];
     var gs=await sbGet('games?or=(home.eq.'+encodeURIComponent(tr.full)+',away.eq.'+encodeURIComponent(tr.full)+')&season_year=eq.'+season+'&select=id&limit=60');
-    if(gs&&gs.length) def=await sbGet('shots?game_id=in.('+gs.map(function(g){ return g.id; }).join(',')+')&team_id=neq.'+tid+'&select=x,y,made,sv,dist&limit=12000');
+    if(gs&&gs.length) def=await tdcAll(SB+'/rest/v1/shots?game_id=in.('+gs.map(function(g){ return g.id; }).join(',')+')&team_id=neq.'+tid+'&select=x,y,made,sv,dist&order=id.asc').catch(function(){ return []; });
     var res={ off:off||[], def:def||[] }; if(res.off.length||res.def.length) SHOTS[k]=res;   // an empty pull (signed out) isn't cached, so signing in fixes it
     return res; }
   function zoneSummary(shots){ var Z={}, n=shots.length; shots.forEach(function(s){ var z=shotZone(s), o=Z[z]||(Z[z]={ a:0, m:0 }); o.a++; if(s.made) o.m++; });

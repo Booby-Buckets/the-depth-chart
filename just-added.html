@@ -108,9 +108,13 @@ function dayLabel(iso){
 const plink=p=>`player.html?${p.espn_id?('espn='+p.espn_id+'&'):''}name=${encodeURIComponent(p.name)}&team=${encodeURIComponent(p.team||'')}`;
 const tlink=t=>`team.html?team=${encodeURIComponent(t)}`;
 
+// Supabase answers 1,000 rows at most, so the players come a page at a time (this page doesn't load auth.js's tdcAll)
+const newPlayers=async()=>{ const out=[]; for(let off=0;;off+=1000){
+  const r=await fetch(`${SB}/players?select=name,team,position,tdc_grade,espn_id,created_at&created_at=not.is.null&order=created_at.desc,id.asc&limit=1000&offset=${off}`,{headers:H}); if(!r.ok) throw new Error('HTTP '+r.status);
+  const b=await r.json(); out.push(...b); if(b.length<1000) return out; } };
 Promise.all([
   fetch(`${SB}/teams?select=name,conf,created_at&created_at=not.is.null&order=created_at.desc&limit=300`,{headers:H}).then(r=>r.ok?r.json():[]),
-  fetch(`${SB}/players?select=name,team,position,tdc_grade,espn_id,created_at&created_at=not.is.null&order=created_at.desc&limit=1500`,{headers:H}).then(r=>r.ok?r.json():[])
+  newPlayers()
 ]).then(([teams,players])=>{
   const newTeam={}; teams.forEach(t=>{ newTeam[t.name]={conf:t.conf,ts:t.created_at}; });
   // group new players by (team + day)

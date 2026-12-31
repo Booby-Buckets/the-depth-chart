@@ -14,7 +14,7 @@
   <meta name="twitter:card" content="summary">
   <meta name="twitter:title" content="Draft — The Depth Chart">
   <meta name="twitter:description" content="Advanced college basketball roster rankings, team & player analytics, NIL values, and 2026-27 projections for all of Division I.">
-  <script src="auth.js?v=photos2"></script>
+  <script src="auth.js?v=all1"></script>
   <script src="tdc-histguard.js?v=2"></script>
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
   <meta charset="UTF-8"/>
@@ -460,9 +460,6 @@ async function load(){
 async function buildProjections(){
   try{
     if(typeof buildTeamProjections!=='function'||typeof applyPredictionWalls!=='function')return;
-    window._careerHistoryMap={};
-    var hr=await fetch(SB+'/rest/v1/player_history?select=*&order=season_year.asc&limit=10000',{headers:H});
-    if(hr.ok){var hd=await hr.json();if(Array.isArray(hd))hd.forEach(function(row){var k=(row.name||'').toLowerCase().trim();if(!window._careerHistoryMap[k])window._careerHistoryMap[k]=[];window._careerHistoryMap[k].push(row);});}
     projById=await TDC_BIGBOARD.buildProjById(allPlayers, teamMap);
     projReady=true;
     if(season==='2627'||season==='2728'){buildBoard();renderBoard();}

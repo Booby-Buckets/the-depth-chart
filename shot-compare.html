@@ -16,7 +16,7 @@
   <meta name="twitter:card" content="summary">
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
   <script src="tdc-theme.js?v=5"></script>
-  <script src="auth.js?v=photos2"></script>
+  <script src="auth.js?v=all1"></script>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <script src="team-colors.js?v=13"></script>
   <script src="tdc-shotchart.js?v=41"></script>
@@ -103,7 +103,7 @@
       out=r.filter(t=>t.team_id).map(t=>({id:t.team_id, name:t.team, conf:t.conference||''}));
     } else {
       const [g,m]=await Promise.all([
-        fetch(SB+'/rest/v1/games?season_year=eq.'+y+'&select=home,home_id,away,away_id&order=id.asc&limit=5000',{headers:AH}).then(r=>r.ok?r.json():[]).catch(()=>[]),
+        tdcAll(SB+'/rest/v1/games?season_year=eq.'+y+'&select=home,home_id,away,away_id&order=id.asc',AH).catch(()=>[]),
         fetch('scripts/data/conf_members_2027.json?v=1').then(r=>r.ok?r.json():null).catch(()=>null)]);
       const mem=(m&&m.teams)||{}, seen={};
       g.forEach(x=>{ [[x.home,x.home_id],[x.away,x.away_id]].forEach(([n,id])=>{ if(id&&mem[n]&&!seen[id]){ seen[id]=1; out.push({id, name:n, conf:mem[n]}); } }); });
@@ -139,7 +139,7 @@
   // ── shots for a side (RLS: Pro sessions get rows; anyone else gets none) ─────────────────────────────────
   const CACHE={};
   async function teamShots(id,y){ const key=id+'|'+y; if(CACHE[key]) return CACHE[key];
-    const r=await fetch(SB+'/rest/v1/shots?team_id=eq.'+id+'&season_year=eq.'+y+'&select=x,y,made,sv,dist&limit=8000',{headers:hdr()}).then(r=>r.ok?r.json():[]).catch(()=>[]);
+    const r=await tdcAll(SB+'/rest/v1/shots?team_id=eq.'+id+'&season_year=eq.'+y+'&select=x,y,made,sv,dist&order=id.asc',hdr()).catch(()=>[]);
     return (CACHE[key]=(Array.isArray(r)?r:[]).filter(s=>s.x!=null&&s.y!=null)); }
   async function sideShots(k, onProg){
     const s=S[k], list=await teamsFor(s.season);

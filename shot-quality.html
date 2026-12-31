@@ -16,7 +16,7 @@
   <meta name="twitter:card" content="summary">
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
   <script src="tdc-theme.js?v=5"></script>
-  <script src="auth.js?v=photos2"></script>
+  <script src="auth.js?v=all1"></script>
   <script src="tdc-gate.js?v=6" data-gate="premium" data-label="Shot Quality"></script>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
   <script src="team-colors.js?v=13"></script>
@@ -240,8 +240,8 @@
       if(!r||!r.ok){ out.err=r?r.status+' '+(await r.text().catch(()=>'')).slice(0,120):'network'; console.warn('[shot-quality] shots read failed',out.err); break; }
       const d=await r.json(); out.push(...d); if(d.length<1000) break;
     }
-    // the same request shape the player page uses, if the paged one failed
-    if(!out.length&&out.err){ try{ const r=await fetch(SBU+q+'&limit=5000',{headers:window.tdcH?tdcH():{}}); if(r.ok){ const d=await r.json(); out.push(...d); out.err=null; } }catch(e){} }
+    // the same request shape the player page uses, if the paged one failed; a full 1,000 is a cut-off sample, so it's not used
+    if(!out.length&&out.err){ try{ const r=await fetch(SBU+q+'&limit=1000',{headers:window.tdcH?tdcH():{}}); if(r.ok){ const d=await r.json(); if(d.length<1000){ out.push(...d); out.err=null; } } }catch(e){} }
     return out;
   }
   function shotsFor(d){
@@ -261,7 +261,7 @@
     if(!window.TDC_SHOTCHART){ host.innerHTML=''; return; }
     const rows=await shotsFor(d); if(S.sel!==d.key||!document.body.contains(host)) return;
     const nm=d.name+(isT()?(isDef()?' opponents':''):'');
-    if(rows.length<40){
+    if(rows.err||rows.length<40){   // a read that failed part-way is not a chart
       // say WHICH case this is: signed out, no plan access, a failed read, or genuinely no tracked shots
       const signed=(()=>{ try{ const h=window.tdcH&&tdcH(); return !!(h&&h.Authorization&&h.Authorization.indexOf('sb_publishable')<0); }catch(e){ return false; } })();
       const paid=signed&&window.tdcHasCoachTier?await tdcHasCoachTier().catch(()=>false):false;
