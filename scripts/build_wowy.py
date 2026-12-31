@@ -31,7 +31,7 @@ from itertools import combinations
 sys.path.insert(0, os.path.dirname(__file__))
 import build_onoff as B
 import build_luck as LUCKMOD
-from school_names import site_name
+from school_names import site_name, ncaa_names
 
 DATADIR = B.DATADIR
 CACHE = os.path.join(DATADIR, "wowy_cache")
@@ -206,7 +206,7 @@ def process_game(nid, og):
             rows.sort(key=lambda b: -B._minf(b.get("min"))); st = rows[:5]
         return n2e, [str(b["espn_id"]) for b in st][:5]
     ncaa_home = next((t for t in teams if t.get("isHome")), teams[0])
-    box_home = max([h_team, a_team], key=lambda bt: tov(ncaa_home["nameShort"], bt) + tov(ncaa_home.get("nameFull", ""), bt))
+    box_home = max([h_team, a_team], key=lambda bt: sum(tov(x, bt) for x in ncaa_names(ncaa_home["nameShort"], ncaa_home.get("nameFull"))))
     box_away = a_team if box_home == h_team else h_team
     hn2e, hstart = side_map(box_home); an2e, astart = side_map(box_away)
     if len(hstart) != 5 or len(astart) != 5: return None, "starters"
@@ -315,7 +315,7 @@ def process_game(nid, og):
                 for cut in range(1, len(parts)):
                     tm = "-".join(parts[:cut])
                     for t in teams:
-                        if B.norm(tm) in (B.norm(t["nameShort"]), B.norm(t.get("nameFull", ""))):
+                        if B.norm(tm) in [B.norm(x) for x in ncaa_names(t["nameShort"], t.get("nameFull"))]:
                             side = "H" if t["isHome"] else "A"; player = "-".join(parts[cut:]); break
                     if side: break
                 if side is None: bad += 1; continue
@@ -604,7 +604,7 @@ def rates(o, d, secs, lg=None):
 def add(dst, src):
     for f in F: dst[f] += src[f]
 
-MATCH_V = 2   # bump when build_onoff.match_our_game changes (2: exact-score fallback for abbreviations, Nov 18 2026)
+MATCH_V = 3   # bump when build_onoff.match_our_game changes (2: exact-score fallback for abbreviations, Nov 18 2026; 3: school_names.NCAA_NAME, Dec 28 2026)
 
 def refresh_games(season, verbose=False):
     """nid -> our game, by day. Scoreboards are the slow, rate-limited part, so the map is cached — but a season in
@@ -624,7 +624,9 @@ def refresh_games(season, verbose=False):
             # a matcher change (MATCH_V) rescans the whole season once, so games it now matches are picked up
             through = date.fromisoformat(mk["through"]) if mk.get("v") == MATCH_V else None
         except Exception: through = None
-    if gmap and not os.path.exists(mark_fp) and days[-1] < today: return gmap   # a finished season's map, built in one go
+    # a map with no mark was built before the marks (and so before MATCH_V 2): it is rescanned once like any older version.
+    # Until Dec 28 2026 a finished season's unmarked map was returned as it was, which is how 2025-26 kept its Oct 10 game
+    # list and never got the games of the schools the NCAA feed abbreviates
     start = (through - timedelta(days=2)) if through else days[0]
     todo = [d for d in days if start <= d <= today]
     before = len(gmap)

@@ -15,6 +15,8 @@ Usage:
 import json, re, sys, time, os, urllib.request, urllib.error, argparse
 from collections import defaultdict
 from datetime import date, timedelta
+sys.path.insert(0, os.path.dirname(__file__))
+from school_names import ncaa_names
 
 SB  = "https://izlqhnxowdhtdofkwrho.supabase.co"
 KEY = "sb_publishable_XQKr9A5ZP79pe0ac1RKYvA_-0dAx9Ye"
@@ -109,8 +111,8 @@ def _tov_best(alts, name): return max((_tov(a, name) for a in (alts or [])), def
 # ── match an NCAA game to OUR game: team-token overlap disambiguated by final score ─
 def match_our_game(our_games, ncaa):
     nh, na, nhs, nas = ncaa["home"], ncaa["away"], ncaa.get("hs"), ncaa.get("as")
-    nha = ncaa.get("home_alt") or [nh]     # all NCAA name variants for each side
-    naa = ncaa.get("away_alt") or [na]
+    nha = ncaa_names(*(ncaa.get("home_alt") or [nh]))     # all NCAA name variants for each side, abbreviations spelled out
+    naa = ncaa_names(*(ncaa.get("away_alt") or [na]))
     best = None; best_key = (-1, 99)
     for g in our_games:
         # orientation 1: NCAA home == our home  (best overlap across all name variants)

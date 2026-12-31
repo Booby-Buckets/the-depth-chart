@@ -12,3 +12,17 @@ NAME_FIX = {"St. Thomas Tommies": "St. Thomas-Minnesota Tommies", "LSU New Orlea
 
 def site_name(name):
     return NAME_FIX.get(name, name)
+
+
+# The NCAA feed's short name -> the school's plain name, where the two share no word (or, for New Orleans, where the feed's
+# team list says "LSU New Orleans" but its substitution lines say "New Orleans"). Matching an NCAA game to ours, and a
+# substitution line to its team, goes by shared words: without this list these eight had no 2025-26 On/Off, WOWY or Stat
+# Line Shift (found Dec 28 2026), and a game between two of them (FIU - FGCU) is still missed by the exact-score fallback.
+NCAA_NAME = {"FDU": "Fairleigh Dickinson", "FGCU": "Florida Gulf Coast", "FIU": "Florida International", "UIW": "Incarnate Word",
+             "UMES": "Maryland Eastern Shore", "Penn": "Pennsylvania", "UTRGV": "UT Rio Grande Valley", "LSU New Orleans": "New Orleans"}
+
+
+def ncaa_names(*names):
+    """the NCAA name variants given, plus the plain name of any that is on the list above"""
+    have = [n for n in names if n]
+    return have + [NCAA_NAME[n.strip()] for n in have if n.strip() in NCAA_NAME]

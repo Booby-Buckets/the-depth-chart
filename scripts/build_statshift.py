@@ -29,6 +29,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(__file__))
 import build_onoff as B
 import build_wowy as W
+from school_names import ncaa_names
 
 F = ("pts", "fga", "fgm", "tpa", "tpm", "fta", "ftm", "orb", "drb", "tov", "ast", "stl", "blk")
 NF = len(F)
@@ -93,7 +94,7 @@ def process_game(nid, og, gbox):
             rows.sort(key=lambda b: -B._minf(b.get("min"))); st = rows[:5]
         return n2e, [str(b["espn_id"]) for b in st][:5]
     ncaa_home = next((t for t in teams if t.get("isHome")), teams[0])
-    box_home = max([h_team, a_team], key=lambda bt: tov(ncaa_home["nameShort"], bt) + tov(ncaa_home.get("nameFull", ""), bt))
+    box_home = max([h_team, a_team], key=lambda bt: sum(tov(x, bt) for x in ncaa_names(ncaa_home["nameShort"], ncaa_home.get("nameFull"))))
     box_away = a_team if box_home == h_team else h_team
     hn2e, hstart = side_map(box_home); an2e, astart = side_map(box_away)
     if len(hstart) != 5 or len(astart) != 5: return None, "starters"
@@ -112,7 +113,7 @@ def process_game(nid, og, gbox):
             ks.add((k.replace(" ", ""), e))
             p = k.split(" ")
             if len(p) > 1: ks.add(("".join(p[1:] + p[:1]), e))
-        akeys[sd] = sorted(ks, key=lambda x: -len(x[0]))
+        akeys[sd] = sorted(ks, key=lambda x: (-len(x[0]), x))
     def actor(text, sd):
         c = W.nn(text).replace(" ", "")
         for k, e in akeys[sd]:
@@ -180,7 +181,7 @@ def process_game(nid, og, gbox):
                     elif last_fg[sd] and last_fg[sd][1] == s: e = last_fg[sd][0]
                     else:
                         cand = [x for x in on[sd] if ftleft.get(x, 0) > 0]
-                        if cand: e = max(cand, key=lambda x: ftleft[x])
+                        if cand: e = max(cand, key=lambda x: (ftleft[x], x))   # ties by id: a set's order differs from run to run, so every rebuild moved a few FTs between teammates
                     if e:
                         b = bucket[3].setdefault(e, blank()); b["ftm"] += 1; b["fta"] += 1; b["pts"] += 1
                         if ftleft.get(e, 0) > 0: ftleft[e] -= 1
@@ -210,7 +211,7 @@ def process_game(nid, og, gbox):
                 for cut in range(1, len(parts)):
                     tm = "-".join(parts[:cut])
                     for t in teams:
-                        if B.norm(tm) in (B.norm(t["nameShort"]), B.norm(t.get("nameFull", ""))):
+                        if B.norm(tm) in [B.norm(x) for x in ncaa_names(t["nameShort"], t.get("nameFull"))]:
                             side = "H" if t["isHome"] else "A"; player = "-".join(parts[cut:]); break
                     if side: break
                 if side is None: bad += 1; continue
