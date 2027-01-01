@@ -37,7 +37,7 @@ if __name__ == "__main__":
               "| isHomeTeam None", sum(p.get("isHomeTeam") is None for g in L[:300] for p in G[g]), "| floor size", collections.Counter(len(p.get("onFloor") or []) for g in L[:300] for p in G[g]).most_common(5))
     for g in late[:2] + early[:1]:
         for p in G[g][:3]: print("  ", g, {k: p.get(k) for k in ("period", "secondsRemaining", "playType", "team", "opponent", "isHomeTeam")}, [(x.get("team")) for x in (p.get("onFloor") or [])][:10])
-    with Pool(4) as p: R = {lab: p.map(one, L, chunksize=10) for lab, L in (("early", early), ("late", late))}
+    R = {lab: [one(g) for g in L] for lab, L in (("late", late), ("early", early))}
     for lab in R:
         for i, nm in enumerate(("old", "new")):
             X = [o[i] for _, o in R[lab]]; ok = [a for _, a in X if a]; e = [v for a in ok for v in a[0]]; p_ = [v for a in ok for v in a[1]]
