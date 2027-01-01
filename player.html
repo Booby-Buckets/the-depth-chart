@@ -39,7 +39,7 @@
   <script src="tdc-projgrade.js?v=disp1"></script>
   <script src="tdc-rating.js?v=fast1"></script>
   <script src="tdc-teamname.js?v=1"></script>
-  <script src="tdc-owned-seasons.js?v=8"></script>
+  <script src="tdc-owned-seasons.js?v=9"></script>
   <script src="tdc-season.js?v=1"></script>
   <script src="tdc-pool.js?v=5"></script>
   <meta charset="UTF-8"/>
@@ -658,6 +658,7 @@
     .ovc-cp .cav{width:28px;height:28px;border-radius:8px;background:var(--bg3);border:1px solid var(--border2);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px;color:var(--text2);flex:0 0 auto;}
     .ovc-cp .cn{font-size:12.5px;font-weight:700;} .ovc-cp .cs{font-size:10px;color:var(--text3);} .ovc-cp .cm{margin-left:auto;font-family:var(--mono);font-weight:800;font-size:13px;color:var(--accent);}
     .ovc-muted{font-size:11.5px;color:var(--text3);padding:4px 0;}
+    #ovcDots{min-height:477px;box-sizing:border-box;} @media(max-width:640px){ #ovcDots{min-height:514px;} }   /* the dot chart's own height, so nothing below it jumps when it draws */
     .ovc-complink{font-size:12px;font-weight:700;color:var(--accent);background:transparent;border:1px solid var(--border2);border-radius:8px;padding:7px 13px;cursor:pointer;}
     .ovc-complink:hover{background:var(--bg3);}
     .ovc-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 15px;background:var(--bg2);border:1px solid var(--border);border-radius:13px;margin-top:2px;}
@@ -3620,10 +3621,23 @@ function setOvrSeason(val){
   if(val==='proj'){ host.innerHTML=buildOverviewCards(player, proj); _updateHeroSeason(player.team, player.gp); }
   else { var s=_ovrSeasonRow(val); if(!s){ try{ renderOvcExtras(val); }catch(e){} return; } host.innerHTML=ovrCardsFor(s); _updateHeroSeason(s.team, s.gp, s.season_year); }
   _updateHeroGridForSeason(val);   // grade + WA + ranks + all-time all follow the season
+  try{ _ovcDotsSeason(val); }catch(e){}
   try{ _renderOvrMove(); }catch(e){}
   try{ renderOvcExtras(val); }catch(e){}
   try{ renderSkillSheet(val); }catch(e){}
   _paShade();
+}
+// "Against every player": one dot per D-I player (tdc-dots.js). Follows the page's season. Premium, like everything under the
+// stat line on Overview (see _gateOverview); nothing is built or fetched for a visitor who can't see it.
+function _ovcDotsSeason(val){
+  var host=document.getElementById('ovcDots'), all=window._tdcAllPlayers; if(!host||!window.TDCDots||!all||!player) return;
+  if(window.TDCGate&&!TDCGate.has('premium')) return;
+  if(val) document.getElementById('ovcDotsBox').style.display='';   // a first-year player's only season (projected) joins the menu after the page is drawn
+  if(!host._dots) host._dots=TDCDots.mount(host,{ me:{id:player.espn_id||window._playerEspn,name:player.name,team:player.team,pos:player.position}, roster:all,
+    conf:function(t){ var i=_teamInfo(t); return (i&&(i.conf||i.conference))||null; },
+    live:function(){ return window._live27; },   // his own line on this page counts tonight's game before the nightly file does
+    sub:function(t){ var l=document.getElementById('ovcDotsLbl'); if(l) l.textContent=t; } });
+  host._dots.season(val==null||val===''?(window._live27?'2027':'proj'):val);
 }
 // ===== boxed overview card: season options + the new insight boxes =====
 function _ovcSeasonOpts(){
@@ -4849,6 +4863,7 @@ function renderPage(){
       <!-- reading order (Nov 2026): this season and momentum first, the analysis after -->
       <div class="ovc">
         <div class="ovc-box full"><div class="ovc-sl">Stats <span class="sub" id="ovcStatLbl"></span></div><div id="ovrCards">${_ovcInitialStats()}</div></div>
+        <div class="ovc-box full" id="ovcDotsBox"><div class="ovc-sl">Against every player <span class="sub" id="ovcDotsLbl"></span></div><div id="ovcDots"><div class="ovc-muted">Loading…</div></div></div>
         <div class="ovc-box"><div class="ovc-sl">Recent form <span class="sub" id="ovcFormLbl">last 5</span></div><div id="ovcForm"><div class="ovc-muted">Loading…</div></div></div>
         <div class="ovc-box"><div class="ovc-sl">Grade by season <span class="sub" id="ovcTrendLbl"></span></div><div id="ovcTrend"></div></div>
       </div>
@@ -5053,6 +5068,8 @@ function renderPage(){
   })();
 
   try{ _mountSeasonCtl(); }catch(e){ console.warn('season ctl', e); }
+  // the dot chart: no seasons on record = nothing to draw; a page drawn again (the injury editor) gets its chart back
+  try{ var _ds=document.getElementById('ovrSeasonSel'); if(_ds&&_ds.options.length) _ovcDotsSeason(_ds.value); else document.getElementById('ovcDotsBox').style.display='none'; }catch(e){}
   // Draw radar after DOM is ready
   setTimeout(animateRadar, 120);
   setTimeout(function(){ growBarsIn(document.getElementById('panel-overview')); }, 130);
@@ -7725,7 +7742,7 @@ function _displaySwitch(t){
     });
     if(!document.getElementById('tab-stats') && (tries||0) < 25) setTimeout(function(){ _decorate((tries||0)+1); }, 150);
   }
-  if(window.TDCGate) TDCGate.ready.then(function(){ _decorate(0); _gateOverview(0); try{ renderOvcFooter(); }catch(e){} });
+  if(window.TDCGate) TDCGate.ready.then(function(){ _decorate(0); _gateOverview(0); try{ renderOvcFooter(); }catch(e){} try{ _ovcDotsSeason((document.getElementById('ovrSeasonSel')||{}).value); }catch(e){} });
 })();
 // Free preview of the Overview = the stat line only (owner, Nov 27 2026). Everything below it —
 // recent form, grade by season, the read, comps, skill/shot profile, wins added, fit — is Premium.
@@ -7736,7 +7753,7 @@ function _gateOverview(tries){
   if(pnl.querySelector('.tdc-ov-gate')) return;
   // a stylesheet rule, not inline styles: the phone layout re-shows these boxes after they render
   if(!document.getElementById('tdc-ovfree-css')){ var st=document.createElement('style'); st.id='tdc-ovfree-css';
-    st.textContent='body.tdc-ovfree #panel-overview > .ovc > .ovc-box:not(.full),body.tdc-ovfree #panel-overview > .pa-row3,body.tdc-ovfree #panel-overview > .ovc ~ .ovc{display:none!important}';
+    st.textContent='body.tdc-ovfree #panel-overview > .ovc > .ovc-box:not(.full),body.tdc-ovfree #ovcDotsBox,body.tdc-ovfree #panel-overview > .pa-row3,body.tdc-ovfree #panel-overview > .ovc ~ .ovc{display:none!important}';
     document.head.appendChild(st); }
   document.body.classList.add('tdc-ovfree');
   var w=document.createElement('div'); w.className='tdc-ov-gate'; w.style.cssText='display:flex;justify-content:center;padding:28px 16px 40px;';
@@ -8468,7 +8485,8 @@ init();
   <script src="tdc-version.js?v=2"></script>
   <script src="tdc-tour.js?v=step17"></script>
 <script src="tdc-sheets.js?v=2"></script>
-<script src="tdc-reallines.js?v=8"></script>
+<script src="tdc-reallines.js?v=10"></script>
+<script src="tdc-dots.js?v=1"></script>
 <script src="tdc-liveplayer.js?v=11"></script>
 <!-- phones: the desktop page (sized by tdc-player-a.css) + the bottom section bar only (Nov 15 2026) -->
 <script>window.TDC_MPLAYER_LITE=1;</script>

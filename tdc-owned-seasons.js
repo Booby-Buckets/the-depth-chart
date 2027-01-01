@@ -129,32 +129,48 @@
     ]).then(function (r) { return merge(r[0], r[1]); });
   }
 
-  // Paginate a filtered table 1000 rows at a time (Range headers).
+  // Paginate a filtered table 1000 rows at a time. limit/offset in the address, not a Range header: browsers get a
+  // Range reply uncompressed (360 KB a page instead of 72). A page that fails twice ends the pull with out.partial = true.
   function pageAll(table, sel, where, order) {
     // A STABLE ORDER BY is mandatory: without it Range-paginated pulls skip/duplicate rows
     // at every 1000-row boundary, which silently dropped per-game rows for players like
     // Cameron Boozer / Bruce Thornton (they showed "—" in the leaderboard). See the
     // supabase-pagination-order note.
     var out = [];
+    function get(frm) {
+      return fetch(SB + table + '?select=' + sel + '&' + where + (order ? ('&order=' + order) : '') + '&limit=1000&offset=' + frm, { headers: HD })
+        .then(function (r) { if (!r.ok) throw new Error(table + ' ' + r.status); return r.json(); });
+    }
     function go(frm) {
-      var h = {}; for (var k in HD) h[k] = HD[k]; h['Range-Unit'] = 'items'; h['Range'] = frm + '-' + (frm + 999);
-      return fetch(SB + table + '?select=' + sel + '&' + where + (order ? ('&order=' + order) : ''), { headers: h })
-        .then(function (r) { return r.ok ? r.json() : []; })
+      return get(frm).catch(function () { return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return get(frm); }); })
         .then(function (b) { out = out.concat(b || []); return (b && b.length === 1000) ? go(frm + 1000) : out; })
-        .catch(function () { return out; });
+        .catch(function () { out.partial = true; return out; });
     }
     return go(0);
   }
 
-  // A whole season (or 'all') as bbref-shaped rows — the percentile-pool path.
-  function bySeason(season) {
+  // A whole season (or 'all') as bbref-shaped rows — the percentile-pool path. rows.partial is true when a page never arrived.
+  // opts.all also returns players who are only in player_history (2019-20 to 2023-24 have 13-62 regulars like that; all 217
+  // checked match their box scores). Only rows with an ESPN id: the ones without are wrong (Cornell "2020-21": no Ivy season).
+  function bySeason(season, opts) {
     var w = (season === 'all') ? 'ppg=not.is.null' : 'season_year=eq.' + season;
     // order by a stable key per table (player_history has a unique id; player_advanced's
     // natural key is espn_id+season_year) so pagination can't drop rows at page boundaries.
     return Promise.all([
       pageAll('player_advanced', PA, w, 'espn_id.asc,season_year.asc'),
       pageAll('player_history', PH, w, 'id.asc')
-    ]).then(function (r) { return merge(r[0], r[1]); });
+    ]).then(function (r) {
+      var pa = r[0], partial = !!(r[0].partial || r[1].partial);
+      if (opts && opts.all && !partial) {
+        var have = {}, told = {}; pa.forEach(function (a) { have[a.espn_id + '|' + a.season_year] = a; });
+        // the school as his team-mates have it ("SE Louisiana", not "Southeastern Louisiana"): the name most of them carry
+        r[1].forEach(function (h) { var a = have[h.espn_id + '|' + h.season_year], k = h.team + '|' + h.season_year; if (!a || !a.team) return; var c = told[k] || (told[k] = {}); c[a.team] = (c[a.team] || 0) + 1; });
+        var school = function (h) { var c = told[h.team + '|' + h.season_year] || {}; return Object.keys(c).sort(function (x, y) { return c[y] - c[x]; })[0] || null; };
+        pa = pa.concat(r[1].filter(function (h) { return h.espn_id && !have[h.espn_id + '|' + h.season_year]; }).map(function (h) {
+          return { espn_id: h.espn_id, season_year: h.season_year, name: h.name, team: school(h), g: h.gp, min: h.mpg != null && h.gp ? h.mpg * h.gp : null }; }));
+      }
+      return merge(pa, r[1]).then(function (rows) { if (partial) rows.partial = true; return rows; });
+    });
   }
 
   g.TDCOwnedSeasons = { byEspn: byEspn, byName: byName, bySeason: bySeason, displayTeam: displayTeam, teamMap: teamMap, _shape: shape, _merge: merge, _slug: slug };
