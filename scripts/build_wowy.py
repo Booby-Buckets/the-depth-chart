@@ -674,9 +674,8 @@ def refresh_games(season, verbose=False):
     if silent: print(f"  no scoreboard answer, though we have games: {', '.join(silent)}", flush=True)
     return gmap
 
-# from this date on the NCAA play-by-play is read first. CBBD's on-floor lists go bad on Feb 12 2025: half its games can't be
-# followed, in the rest 8% of players are 4+ minutes off the box score (NCAA: none), and which games pass changes from one
-# download to the next (checked Jan 1 2027)
+# from this date on the NCAA play-by-play is read first: in CBBD's games from Feb 12 2025, 6.5% of players are 4+ minutes off the
+# box score (before that date 0.7%; the NCAA's late games: none). Checked Jan 1 2027 on every game
 NCAA_FIRST = {2025: "2025-02-12"}
 
 def both_sources(work, gmap, dates, since=None):

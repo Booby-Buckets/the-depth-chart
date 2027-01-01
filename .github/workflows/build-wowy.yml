@@ -2,8 +2,8 @@ name: Build WOWY lineups
 
 # WOWY Lineups (wowy.html) for one season, built by scripts/build_wowy.py.
 #   source ncaa — NCAA play-by-play with substitutions (2025-26)
-#   source both — cbbd and ncaa together (2024-25: CBBD's on-floor lists go bad on Feb 12 2025, so ncaa is read first from
-#                 then on; NCAA_FIRST in build_wowy.py)
+#   source both — cbbd and ncaa together (2024-25: CBBD's minutes are less accurate from Feb 12 2025, so ncaa is read first
+#                 from then on; NCAA_FIRST in build_wowy.py)
 #   source cbbd — CollegeBasketballData plays, which carry the ten players on the floor (2023-24 — the only
 #                 older season that has lineup data outside stats.ncaa.org). Needs the CBBD_KEY secret
 #                 (free key at collegebasketballdata.com/key): about 150 API calls, one per game day.
@@ -57,14 +57,10 @@ jobs:
       - name: Build
         env:
           CBBD_KEY: ${{ secrets.CBBD_KEY }}
-        run: |
-          if [ -f scripts/zz_diag.py ]; then python3 -u scripts/zz_diag.py; echo "diag=1" >> "$GITHUB_ENV"; exit 0; fi
-          python3 -u scripts/build_wowy.py --season "${{ inputs.season }}" --source "${{ inputs.source }}"
+        run: python3 -u scripts/build_wowy.py --season "${{ inputs.season }}" --source "${{ inputs.source }}"
       - name: Player-page files (index + two-man units)
-        if: env.diag != '1'
         run: python3 scripts/build_wowy_player.py
       - name: Commit
-        if: env.diag != '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
