@@ -1,7 +1,9 @@
 name: Build WOWY lineups
 
 # WOWY Lineups (wowy.html) for one season, built by scripts/build_wowy.py.
-#   source ncaa — NCAA play-by-play with substitutions (2024-25 and 2025-26)
+#   source ncaa — NCAA play-by-play with substitutions (2025-26)
+#   source both — cbbd, with the games it can't give filled from ncaa (2024-25: half of CBBD's games from Feb 12 2025 on have
+#                 unusable on-floor lists)
 #   source cbbd — CollegeBasketballData plays, which carry the ten players on the floor (2023-24 — the only
 #                 older season that has lineup data outside stats.ncaa.org). Needs the CBBD_KEY secret
 #                 (free key at collegebasketballdata.com/key): about 150 API calls, one per game day.
@@ -16,7 +18,7 @@ on:
         required: true
         default: "2024"
       source:
-        description: "ncaa or cbbd"
+        description: "ncaa, cbbd or both (2024-25)"
         required: true
         default: "cbbd"
 
@@ -43,6 +45,15 @@ jobs:
           path: scripts/data/cbbd_cache
           key: cbbd-plays-${{ inputs.season }}-v1
           restore-keys: cbbd-plays-${{ inputs.season }}-
+      - uses: actions/cache@v4
+        if: inputs.source != 'cbbd'
+        with:
+          path: |
+            scripts/data/pbp_cache
+            scripts/data/espn_pbp_cache
+            scripts/data/wowy_cache
+          key: wowy-ncaa-${{ inputs.season }}-${{ github.run_id }}
+          restore-keys: wowy-ncaa-${{ inputs.season }}-
       - name: Build
         env:
           CBBD_KEY: ${{ secrets.CBBD_KEY }}

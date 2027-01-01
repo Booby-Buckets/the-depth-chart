@@ -659,12 +659,35 @@ def refresh_games(season, verbose=False):
     if silent: print(f"  no scoreboard answer, though we have games: {', '.join(silent)}", flush=True)
     return gmap
 
+def fill_ncaa(work, gmap):
+    """CBBD work list → the same list, where a game CBBD doesn't have, or whose on-floor lists can't be followed, is read from
+    the NCAA play-by-play instead. 2024-25 needs both (Jan 1 2027): about half of CBBD's games from Feb 12 2025 on are
+    unusable, and until then half of the NCAA's name only four men per lineup change. CBBD stays first, so no game it can read
+    changes. → (work, filled): filled collects (game id, why CBBD had none) as the games are processed"""
+    by = {str(og["id"]): (nid, og) for nid, og in gmap.items()}; filled = []
+    def game(gid, first=None):
+        res, why = first() if first else (None, "not-in-cbbd")
+        if res is None and gid in by and len({b["team"] for b in box_rows(gid) or [] if b.get("team")}) == 2:
+            r, w = process_game(*by[gid])
+            if r is not None: filled.append((gid, why)); return r, w
+            why += " / ncaa " + w
+        return res, why
+    have = {str(gid) for gid, _ in work}
+    out = [(gid, (lambda gid=str(gid), fn=fn: game(gid, fn))) for gid, fn in work]
+    return out + [(gid, (lambda gid=gid: game(gid))) for gid in by if gid not in have], filled
+
 def run(season, limit=0, verbose=False, source="ncaa"):
-    if source == "cbbd":
+    if source in ("cbbd", "both"):
         games = cbbd_games(season)
         print(f"season {season}: {len(games)} CBBD games", flush=True)
         work = [(gid, (lambda gid=gid, pl=pl: process_cbbd_game(pl, gid))) for gid, pl in games]
-        return aggregate(season, work, limit, verbose)
+        if source == "cbbd": return aggregate(season, work, limit, verbose)
+        work, filled = fill_ncaa(work, refresh_games(season, verbose))
+        aggregate(season, work, limit, verbose)
+        why = defaultdict(int)
+        for _, w in filled: why[w] += 1
+        print(f"filled from the NCAA play-by-play: {len(filled)} games {dict(why)}", flush=True)
+        return
     gmap = refresh_games(season, verbose)
     print(f"season {season}: {len(gmap)} matched games", flush=True)
     load_shotev(season)
@@ -856,7 +879,7 @@ if __name__ == "__main__":
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--games-only", action="store_true", help="only refresh the season's game list (wowy_cache/games_<season>.json)")
-    ap.add_argument("--source", default="ncaa", choices=["ncaa", "cbbd"], help="cbbd = CollegeBasketballData on-floor plays (2023-24); needs CBBD_KEY to pull")
+    ap.add_argument("--source", default="ncaa", choices=["ncaa", "cbbd", "both"], help="cbbd = CollegeBasketballData on-floor plays (2023-24); needs CBBD_KEY to pull. both = cbbd, with the games it can't give from ncaa (2024-25)")
     a = ap.parse_args()
     if a.games_only: refresh_games(a.season, a.verbose)
     else: run(a.season, a.limit, a.verbose, a.source)
