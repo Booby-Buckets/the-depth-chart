@@ -57,10 +57,14 @@ jobs:
       - name: Build
         env:
           CBBD_KEY: ${{ secrets.CBBD_KEY }}
-        run: python3 -u scripts/build_wowy.py --season "${{ inputs.season }}" --source "${{ inputs.source }}"
+        run: |
+          if [ -f scripts/zz_diag.py ]; then python3 -u scripts/zz_diag.py; echo "diag=1" >> "$GITHUB_ENV"; exit 0; fi
+          python3 -u scripts/build_wowy.py --season "${{ inputs.season }}" --source "${{ inputs.source }}"
       - name: Player-page files (index + two-man units)
+        if: env.diag != '1'
         run: python3 scripts/build_wowy_player.py
       - name: Commit
+        if: env.diag != '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"

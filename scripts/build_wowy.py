@@ -444,12 +444,22 @@ def process_cbbd_game(plays, gid):
     """one game's CBBD plays → the same {stints, teamH, teamA, names} process_game returns"""
     box = box_rows(gid)
     if not box: return None, "no-box"
-    bteams = list({b["team"] for b in box if b.get("team")})
+    bteams = sorted({b["team"] for b in box if b.get("team")})
     if len(bteams) < 2: return None, "box-teams<2"
-    p0 = plays[0]
+    # home and away: from the first play that names both teams, and matched to our box by who is on the floor. Until Jan 1 2027
+    # this read plays[0] whatever it was: where that play names no team, home came out of a set in random order, so half of
+    # those games had the rosters swapped and were thrown out, a different half every build (2024-25 from Feb 12 on)
+    p0 = next((p for p in plays if p.get("team") and p.get("opponent")), None)
+    if not p0: return None, "no-teams"
     home = p0["team"] if p0.get("isHomeTeam") else p0["opponent"]; away = p0["opponent"] if p0.get("isHomeTeam") else p0["team"]
-    box_home = max(bteams, key=lambda bt: (B._tov(bt, home), -B._tov(bt, away)))
-    box_away = next(bt for bt in bteams if bt != box_home)
+    seen = defaultdict(set)
+    for pl in plays:
+        for x in pl.get("onFloor") or []: seen[x.get("team")].add(nn(x.get("name")))
+    roster = {bt: {nn(b["player"]) for b in box if b["team"] == bt} for bt in bteams}
+    def fit(h, a): return (len(seen[home] & roster[h]) + len(seen[away] & roster[a]), B._tov(h, home) + B._tov(a, away))
+    pairs = sorted(((fit(h, a), h, a) for h in bteams for a in bteams if h != a), reverse=True)
+    if pairs[0][0] == pairs[1][0]: return None, "teams"   # never guess
+    box_home, box_away = pairs[0][1:]
     def keys(team):
         rows = [b for b in box if b["team"] == team and b.get("espn_id") is not None]
         m = {nn(b["player"]): str(b["espn_id"]) for b in rows}
@@ -472,11 +482,11 @@ def process_cbbd_game(plays, gid):
     prev = {"H": None, "A": None}
     for pl in plays:
         fl = pl.get("onFloor") or []
-        hsd = {True: "H", False: "A"}[bool(pl.get("isHomeTeam"))]
-        tname = pl.get("team")
+        hsd = {home: "H", away: "A"}.get(pl.get("team"))   # None: a play of neither team (timeouts, period ends)
         H, A = [], []
         for x in fl:
-            sd = hsd if x.get("team") == tname else ("A" if hsd == "H" else "H")
+            sd = {home: "H", away: "A"}.get(x.get("team"))
+            if sd is None: continue
             e = eid(x, sd)
             (H if sd == "H" else A).append(e)
         # CBBD's on-floor lists are noisy (9, 11, even 13 names). Repair a side against its previous five: too few →
@@ -500,6 +510,7 @@ def process_cbbd_game(plays, gid):
             flush(); cur = {"key": key, "H": list(key[0]), "A": list(key[1]), "secs": 0.0, "low": low, "close": cl, "hm": hm, "half": int(per >= 2), "h": blank(), "a": blank()}
         ls = last_secs.get(per, 1200 if per <= 2 else 300)
         if secs is not None and secs <= ls: cur["secs"] += ls - secs; last_secs[per] = secs
+        if hsd is None: continue
         bx = cur["h"] if hsd == "H" else cur["a"]
         t = (pl.get("playType") or ""); tl = t.lower(); made = bool(pl.get("scoringPlay"))
         team_play = not (pl.get("participants") or [])
