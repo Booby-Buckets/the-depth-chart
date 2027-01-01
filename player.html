@@ -2567,6 +2567,21 @@ function bbrefToFlat(rows){
   });
 }
 
+// One past player out of everyone in the database with this exact name. A link that names a school or a season has to agree
+// with him: opening a different person with the same name is worse than "not found".
+function pickPastPlayer(rows,team,season){
+  const lo=s=>String(s||'').toLowerCase().trim(), TN=window.TDCTeamName, yr=+season||0, off=r=>yr?Math.abs(r.season_year-yr):0;
+  const best=l=>l.slice().sort((a,b)=>off(a)-off(b)||b.season_year-a.season_year||(b.mpg||0)-(a.mpg||0))[0]||null;
+  const near=rows.filter(r=>off(r)<=1);
+  if(!team) return best(near);
+  // links spell a school three ways ("UConn", "Connecticut", "UConn Huskies"): as written, then our short name for each source's spelling
+  for(const t of [team].concat(TN?[TN.short(null,team),TN.short(team,null)]:[])){
+    const at=rows.filter(r=>lo(r.school)===lo(t)); if(at.length) return best(at);
+  }
+  // a spelling we don't know: only when the link has a season and exactly one person with the name played around then
+  return yr&&new Set(near.map(r=>r.espn_id)).size===1?best(near):null;
+}
+
 // Neutralize corrupt rows: a per-game stat physically impossible for the
 // player's minutes (e.g. Sin'Cere Jones — 6.4 APG at 0.3 MPG) is capped to the
 // most it could plausibly be. Only sub-8-MPG samples are touched and the
@@ -2658,21 +2673,13 @@ async function init(){
           window._historicalView=true;
         }
       }
-      // Fallback 4: bbref-only player (no espn_id, absent from player_history) —
-      // e.g. Trey Wertz, who exists solely in bbref_seasons. Resolve by full name.
+      // Fallback 4: a past player with no player_history row under this name (most of 2009-10 and 2010-11, e.g. Jimmer
+      // Fredette): find him in the owned seasons, then load him by ESPN id, the same as a ?espn= link.
       if(!playerRow&&pname){
-        const brows=bbrefToFlat(await TDCOwnedSeasons.byName(pname, 'desc'));
-        if(brows.length){
-          const tl=(pteam||'').toLowerCase().trim();
-          let idx=-1;
-          if(pseason) idx=brows.findIndex(r=>String(r.season_year)===String(pseason)&&(!tl||(r.school||'').toLowerCase().trim()===tl));
-          if(idx<0&&pseason) idx=brows.findIndex(r=>String(r.season_year)===String(pseason));
-          if(idx<0&&tl) idx=brows.findIndex(r=>(r.school||'').toLowerCase().trim()===tl);
-          if(idx<0) idx=0;
-          playerRow=brows[idx];
-          // Remember the bbref_id so career history loads this exact person's
-          // seasons (stable per-player key) instead of a namesake collision.
-          window._bbrefId=(rawArr[idx]&&rawArr[idx].bbref_id)||null;
+        const him=pickPastPlayer(bbrefToFlat(await TDCOwnedSeasons.byName(pname, 'desc')),pteam,pseason);
+        if(him){
+          const own=bbrefToFlat(await TDCOwnedSeasons.byEspn(him.espn_id,'desc'));
+          playerRow=own.find(r=>String(r.season_year)===String(pseason))||own[0]||him;
           window._historicalView=true;
         }
       }
