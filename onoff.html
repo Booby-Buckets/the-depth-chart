@@ -148,7 +148,7 @@
         <p><b>Impact</b> is the number to start with: the on/off swing per 100 possessions, <b>adjusted for sample size</b> and ranked against the field. The tier comes from that rank (Elite 90+, Strong 70+, Neutral 40+, Below 15+, Drag under 15). A player needs 300+ on and 200+ off possessions, or Impact shows “—”.</p>
         <p><b>Raw</b> is the unadjusted swing: On Net − Off Net. <b>Net</b> is points scored minus allowed per 100; <b>ORtg</b> is scored, <b>DRtg</b> allowed (lower is better).</p>
         <p>On/off is measured against a player's own teammates and isn't adjusted for opponent, so a good player on a weak team can post a big swing. Read it as context, not proof.</p>
-        <p>Seasons on file: 2020-21, 2024-25, 2025-26. On/off needs substitution-level play-by-play, which the NCAA feed only carries for recent seasons.</p>
+        <p>Seasons on file: 2020-21 and 2022-23 to 2025-26 for players; 2020-21 and 2023-24 to 2025-26 for lineups, trios and pairs. Garbage time is left out from 2023-24 on, except in the 2024-25 lineups, trios and pairs. On/off needs substitution-level play-by-play, which the NCAA feed only carries for recent seasons.</p>
       </div>
       <div id="ooSheet" style="padding:16px 18px 18px" hidden></div>
       <div class="oo-split" id="ooSplit" hidden><div class="oo-list" id="ooList"></div><div class="oo-detail" id="ooDetail"></div></div>
@@ -165,7 +165,7 @@
 function toggleTheme(){ var d=document.documentElement; var dark=d.getAttribute('data-theme')==='dark'; d.setAttribute('data-theme',dark?'light':'dark'); try{localStorage.setItem('tdc_theme',dark?'light':'dark');}catch(e){} document.getElementById('themeBtn').textContent=dark?'🌙':'☀️'; }
 (function(){ var t=localStorage.getItem('tdc_theme')||'light'; document.documentElement.setAttribute('data-theme',t); var b=document.getElementById('themeBtn'); if(b) b.textContent=t==='dark'?'☀️':'🌙'; })();
 
-var MODE='players', DATA={}, LU=null, CB=null, ROWS=[], sortKey='adj', sortAsc=false;
+var MODE='players', DATA=null, LU=null, UNITS={}, BUSY=false, ROWS=[], sortKey='adj', sortAsc=false;
 var COLSETS={
   players:[
     {k:'name', l:'Player', left:true, tip:'Player · team'},
@@ -206,6 +206,8 @@ var COLSETS={
     {k:'units', l:'Units', tip:'How many five-man lineups include both'},
   ],
 };
+var RTG=[{k:'off_rtg', l:'ORtg', tip:'Points scored per 100', heat:true},{k:'def_rtg', l:'DRtg', tip:'Points allowed per 100', inv:true, heat:true}];
+function colsFor(s){ var C=COLSETS[MODE]; return UNITW[s]&&(MODE==='trios'||MODE==='pairs') ? C.filter(function(c){ return c.k!=='units'; }).concat(RTG) : C; }
 var POSSOPTS={
   players:[['200','200+ poss'],['400','400+ poss'],['800','800+ poss'],['0','Any']],
   lineups:[['40','40+ poss'],['75','75+ poss'],['150','150+ poss'],['0','Any']],
@@ -245,8 +247,10 @@ function head(){
     if(c.big) h+='<th class="l" title="Plain-language tier for the headline number">Tier</th>'; });
   document.getElementById('thead').innerHTML=h+'</tr>';
 }
-// Players (2023-24 on): a ranked list + the picked player's full on/off profile, from the WOWY build
-var WOWYS={'2026':1,'2025':1,'2024':1}, WY={}, SEL=null;
+// 2023-24 on comes from the WOWY build: the players' sheet, and the units below (wowy_units_<season>.json, as on wowy.html).
+// The two older seasons are only in player_onoff.json / lineups.json, which load when one of them is picked.
+// 2024-25 units stay on lineups.json too: the WOWY build counts fewer of that season's games (664 of 804 checked v 754, Jan 1 2027).
+var WOWYS={'2026':1,'2025':1,'2024':1}, UNITW={'2026':1,'2024':1}, WY={}, SEL=null;
 function splitOn(){ return MODE==='players' && !!WOWYS[document.getElementById('seasonSel').value]; }
 function showSplit(on){ document.getElementById('ooSheet').hidden=!on; document.getElementById('tbl').closest('.sheet-wrap').hidden=on; }
 function loadWowy(s){
@@ -293,6 +297,7 @@ function detail(){
 }
 function render(){
   if(splitOn()){ renderSheet(); return; }
+  if(BUSY) return;   // typing in the search box while a season loads
   var minP=+document.getElementById('minPoss').value;
   var q=_lnorm(document.getElementById('search').value);
   var possKey=(MODE==='players')?'on_poss':'poss';
@@ -351,19 +356,20 @@ function loadSeason(s){
   ROWS.forEach(function(r){ if(r.adj==null){ r.pct=null; return; }
     var lo=0,hi=n; while(lo<hi){ var m=(lo+hi)>>1; if(qual[m]<r.adj) lo=m+1; else hi=m; } r.pct=Math.round(lo/Math.max(1,n-1)*100); });
 }
+var UNITN={lineups:'5',trios:'3',pairs:'2'};
+function buildUnits(s){ var U=UNITS[s]||{}, nm=U.names||{}, out=[];
+  for(var team in U.units||{}) (U.units[team][UNITN[MODE]]||[]).forEach(function(u){ var r=u.r; if(r.net==null) return;
+    out.push({unit:{players:u.ids.map(function(i){ return nm[i]||'?'; }),team:team}, team:team, poss:r.poss, net:r.net, off_rtg:r.o, def_rtg:r.d, efg:r.efg, tov_pct:r.tov, orb_pct:r.orb, ftr:r.ftr}); });
+  return out;
+}
 function buildLineups(s){ var out=[], t=(LU&&LU[s])||{};
   for(var team in t){ (t[team]||[]).forEach(function(l){
     out.push({unit:{players:l.players,team:team}, team:team, poss:l.poss, net:l.net, off_rtg:l.off_rtg, def_rtg:l.def_rtg, efg:l.efg, tov_pct:l.tov_pct, orb_pct:l.orb_pct, ftr:l.ftr}); }); }
   return out;
 }
-// combos: prefer the full-fidelity precomputed combos.json (all units); else derive from
-// the tracked five-man lineups. size 3 = trios, 2 = pairs.
+// the older seasons' trios and pairs, added up from the tracked five-man lineups. size 3 = trios, 2 = pairs.
 function buildCombos(s, size){
-  var out=[], ck=(size===2?'pairs':'trios'), cb=(CB&&CB[s])||null;
-  if(cb){ for(var team in cb){ (cb[team][ck]||[]).forEach(function(c){
-    out.push({unit:{players:c.players,team:team}, team:team, poss:c.poss, net:c.net, units:c.units}); }); }
-    return out; }
-  var t=(LU&&LU[s])||{};
+  var out=[], t=(LU&&LU[s])||{};
   for(var team in t){ var agg={};
     (t[team]||[]).forEach(function(l){ var ps=l.players.slice().sort(), idx=[];
       if(size===2){ for(var i=0;i<ps.length;i++)for(var j=i+1;j<ps.length;j++) idx.push([ps[i],ps[j]]); }
@@ -380,18 +386,23 @@ function buildTrios(s){ return buildCombos(s,3); }
 function buildPairs(s){ return buildCombos(s,2); }
 function rebuildMinOpts(){ document.getElementById('minPoss').innerHTML=POSSOPTS[MODE].map(function(o){ return '<option value="'+o[0]+'"'+(o[0]===DEFMIN[MODE]?' selected':'')+'>'+o[1]+'</option>'; }).join(''); }
 function applyMode(){
-  COLS=COLSETS[MODE]; sortKey=DEFSORT[MODE]; sortAsc=false; rebuildMinOpts();
   var s=document.getElementById('seasonSel').value;
+  COLS=colsFor(s); sortKey=DEFSORT[MODE]; sortAsc=false; rebuildMinOpts();
   showSplit(splitOn());
   if(splitOn()){ document.getElementById('empty').style.display='none'; renderSheet(); return; }
-  if(MODE==='players'){ loadSeason(s); head(); render(); return; }
-  var go=function(){ ROWS=(MODE==='lineups')?buildLineups(s):(MODE==='pairs')?buildPairs(s):buildTrios(s); head(); render(); };
-  var todo=[];
-  if(!LU) todo.push(fetch('scripts/data/lineups.json?v=3').then(function(r){return r.ok?r.json():{};}).then(function(j){LU=j||{};}).catch(function(){LU={};}));
-  if(CB===null && (MODE==='trios'||MODE==='pairs')) todo.push(fetch('scripts/data/combos.json').then(function(r){return r.ok?r.json():{};}).then(function(j){CB=j||{};}).catch(function(){CB={};}));
-  if(!todo.length){ go(); return; }
+  var m=MODE, json=function(u){ return fetch(u).then(function(r){ return r.ok?r.json():{}; }).catch(function(){ return {}; }); };
+  var go=function(){ if(m!==MODE || s!==document.getElementById('seasonSel').value) return;   // another view was picked while this one loaded
+    BUSY=false;
+    if(m==='players') loadSeason(s); else ROWS=UNITW[s]?buildUnits(s):(m==='lineups')?buildLineups(s):(m==='pairs')?buildPairs(s):buildTrios(s);
+    head(); render(); };
+  var todo=null;
+  if(m==='players'){ if(!DATA) todo=json('scripts/data/player_onoff.json?v=3').then(function(j){ DATA=j||{}; }); }
+  else if(UNITW[s]){ if(!UNITS[s]) todo=json('scripts/data/wowy_units_'+s+'.json?v=5').then(function(j){ if(j&&j.units) UNITS[s]=j; }); }
+  else if(!LU) todo=json('scripts/data/lineups.json?v=3').then(function(j){ LU=j||{}; });
+  if(!todo){ go(); return; }
+  BUSY=true;
   document.getElementById('empty').style.display='block'; document.getElementById('empty').textContent='Loading…'; document.getElementById('tbody').innerHTML='';
-  Promise.all(todo).then(go);
+  todo.then(go);
 }
 function switchMode(m){ if(m===MODE) return; MODE=m;
   [].forEach.call(document.querySelectorAll('#modebar button'),function(b){ b.classList.toggle('on',b.getAttribute('data-m')===m); });
@@ -399,15 +410,12 @@ function switchMode(m){ if(m===MODE) return; MODE=m;
   applyMode();
 }
 
-fetch('scripts/data/player_onoff.json?v=3').then(function(r){ return r.ok?r.json():{}; }).then(function(j){
-  DATA=j||{};
-  var seasons=Object.keys(DATA).sort().reverse();
+(function(){   // neither data set has 2021-22
   var sel=document.getElementById('seasonSel');
-  if(!seasons.length){ sel.innerHTML='<option>—</option>'; head(); render(); return; }
-  sel.innerHTML=seasons.map(function(s){ return '<option value="'+s+'">'+(s-1)+'-'+(''+s).slice(2)+'</option>'; }).join('');
+  sel.innerHTML=['2026','2025','2024','2023','2021'].map(function(s){ return '<option value="'+s+'">'+(s-1)+'-'+(''+s).slice(2)+'</option>'; }).join('');
   sel.onchange=function(){ applyMode(); };
   applyMode();
-}).catch(function(){ head(); render(); });
+})();
 document.getElementById('minPoss').onchange=render;
 document.getElementById('search').oninput=render;
 </script>

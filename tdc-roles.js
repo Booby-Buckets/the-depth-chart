@@ -202,11 +202,24 @@ window.TDC_ROLES = (function(){
     document.head.appendChild(s);
   }
 
-  // 2026 on/off + 5-man lineup files (loaded once, shared across players on the page)
-  let ONOFF=null, LINEUPS=null;
-  async function ensureImpact(){
-    if(ONOFF===null){ try{ const d=await fetch('scripts/data/player_onoff.json?v=2').then(r=>r.ok?r.json():null); ONOFF=(d&&d['2026'])||[]; }catch(e){ ONOFF=[]; } }
-    if(LINEUPS===null){ try{ const d=await fetch('scripts/data/lineups.json?v=2').then(r=>r.ok?r.json():null); LINEUPS=(d&&d['2026'])||{}; }catch(e){ LINEUPS={}; } }
+  // 2025-26 on/off and five-man groups, the same numbers as the On/Off tab and wowy.html: his row in the season file
+  // (TDC_ONOFF.api) and his team's lineups (wowy_stints/<season>/<team>.json, rates as in build_wowy.py)
+  const MIN_GROUP=25;   // possessions a group needs to be listed
+  async function impactOf(eid){
+    const none={oo:null,groups:[]};
+    try{
+      const A=window.TDC_ONOFF&&TDC_ONOFF.api?await TDC_ONOFF.api(2026):null;
+      const oo=A&&A.S.players.find(p=>String(p.id)===String(eid)); if(!oo||!oo.on) return none;
+      const slug=String(oo.team||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+      const LU=await fetch('scripts/data/wowy_stints/2026/'+slug+'.json?v=1').then(r=>r.ok?r.json():null).catch(()=>null);
+      const me=LU?LU.ids.map(String).indexOf(String(eid)):-1; if(me<0) return {oo,groups:[]};
+      const box=a=>{ const b={}; LU.fields.forEach((f,i)=>{ b[f]=a[i]; }); b.ps=Math.max(0,b.fga-b.orb+b.tov+0.44*b.fta); return b; };
+      const r1=(n,den)=>den>0?Math.round(1000*n/den)/10:null;
+      const groups=LU.rows.filter(r=>r[0].includes(me)).map(r=>{ const o=box(r[2]), d=box(r[3]), off=r1(o.pts,o.ps), def=r1(d.pts,d.ps);
+        return { mates:r[0].filter(i=>i!==me).map(i=>LU.names[i]), poss:Math.round((o.ps+d.ps)/2), off_rtg:off, def_rtg:def,
+          net:off!=null&&def!=null?Math.round((off-def)*10)/10:null, efg:r1(o.fgm+0.5*o.tpm,o.fga) }; }).filter(g=>g.poss>=MIN_GROUP&&g.net!=null);
+      return {oo,groups};
+    }catch(e){ return none; }
   }
   const F1=(v,d)=>(v==null||isNaN(v))?'—':(+v).toFixed(d==null?1:d);
   const sgn=(v,d)=>(v==null||isNaN(v))?'—':((v>0?'+':'')+(+v).toFixed(d==null?1:d));
@@ -230,7 +243,7 @@ window.TDC_ROLES = (function(){
       fetch(`${SB_URL}/rest/v1/shots?espn_id=eq.${eid}&season_year=eq.2026&select=made,sv,stype&limit=4000`,{headers:SH()}).then(r=>r.ok?r.json():[]).catch(()=>[]),
       fetch('scripts/data/team_dna_recent.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)
     ]); }catch(e){}
-    await ensureImpact();
+    const IMP=await impactOf(eid);
     box=box||[]; shots=shots||[]; hist=hist||[];
     // his CURRENT roster (2026-27) + teammates' rates — for the fit-in-the-team read
     let roster=[], radv={};
@@ -322,38 +335,35 @@ window.TDC_ROLES = (function(){
 
     // ── IMPACT: on/off (2026) ──
     let impactHtml='';
-    const oo=(ONOFF||[]).find(r=>String(r.espn_id)===String(eid));
-    if(oo && oo.on_poss>=150){
-      const swing=oo.onoff_net, pct=oo.on_poss/(oo.on_poss+oo.off_poss)*100;
-      const read = oo.off_poss<120 ? `Thin “off” sample (${oo.off_poss} poss) — he barely sat; treat the swing as directional.`
+    const oo=IMP.oo, on=oo&&oo.on, off=(oo&&oo.off)||{poss:0,o:null,d:null,net:null};   // no off side: he sat under 20 minutes all season
+    if(oo && on.poss>=150){
+      const gap=(a,b)=>a==null||b==null?null:a-b, swing=gap(on.net,off.net), pct=on.poss/(on.poss+off.poss)*100;
+      const read = swing==null ? `He almost never sat, so there is no sample of the team without him.`
+        : off.poss<120 ? `Thin “off” sample (${off.poss} poss) — he barely sat; treat the swing as directional.`
         : swing>=6 ? `The team is <b>${sgn(swing)}</b> per 100 better with him on the floor — a genuine engine.`
         : swing>=2 ? `A clear positive: <b>${sgn(swing)}</b> per 100 with him on.`
         : swing<=-4 ? `The team was <b>${sgn(swing)}</b> per 100 with him on — the lineups around him outperformed the ones he anchored.`
         : `Roughly neutral (<b>${sgn(swing)}</b>) — the team plays about the same with or without him.`;
-      impactHtml=secH('Impact — on / off the floor','2025-26 · '+esc(oo.team||'')+' · '+oo.games+' g')
+      impactHtml=secH('Impact — on / off the floor','2025-26 · '+esc(oo.team||'')+' · '+oo.g+' g')
         +`<div class="sheet-wrap"><table class="sheet dense"><thead><tr><th class="l"></th><th>Poss</th><th>Off rtg</th><th>Def rtg</th><th>Net</th></tr></thead><tbody>
-          <tr><td class="l nm">With him on</td><td>${oo.on_poss}</td><td>${F1(oo.on_o)}</td><td>${F1(oo.on_d)}</td><td class="${toneC(oo.on_net)}">${sgn(oo.on_net)}</td></tr>
-          <tr><td class="l nm">With him off</td><td>${oo.off_poss}</td><td>${F1(oo.off_o)}</td><td>${F1(oo.off_d)}</td><td class="${toneC(oo.off_net)}">${sgn(oo.off_net)}</td></tr>
-          <tr><td class="l nm">Swing</td><td class="dim">${Math.round(pct)}% of poss on</td><td class="${toneC(oo.on_o-oo.off_o)}">${sgn(oo.on_o-oo.off_o)}</td><td class="${toneC(oo.off_d-oo.on_d)}">${sgn(oo.on_d-oo.off_d)}</td><td class="${toneC(swing)}">${sgn(swing)}</td></tr>
+          <tr><td class="l nm">With him on</td><td>${on.poss}</td><td>${F1(on.o)}</td><td>${F1(on.d)}</td><td class="${toneC(on.net)}">${sgn(on.net)}</td></tr>
+          <tr><td class="l nm">With him off</td><td>${off.poss||'—'}</td><td>${F1(off.o)}</td><td>${F1(off.d)}</td><td class="${toneC(off.net)}">${sgn(off.net)}</td></tr>
+          <tr><td class="l nm">Swing</td><td class="dim">${off.poss?Math.round(pct)+'% of poss on':'—'}</td><td class="${toneC(gap(on.o,off.o))}">${sgn(gap(on.o,off.o))}</td><td class="${toneC(gap(off.d,on.d))}">${sgn(gap(on.d,off.d))}</td><td class="${toneC(swing)}">${sgn(swing)}</td></tr>
         </tbody></table></div><div class="rc-read">${read}</div>`;
     }
 
     // ── LINEUP FIT: his most-used and best 5-man groups (2026) ──
     let lineupHtml='';
-    const tkey=oo&&oo.team?oo.team:null;
-    const tl=(tkey&&LINEUPS&&LINEUPS[tkey])||null;
-    if(tl&&tl.length){
-      const mine=tl.filter(L=>(L.players||[]).some(n=>String(n).toLowerCase().trim()===String(ctx.name||'').toLowerCase().trim()));
-      if(mine.length){
-        const most=mine.slice().sort((a,b)=>b.poss-a.poss)[0];
-        const eligible=mine.filter(L=>L.poss>=80), best=eligible.length?eligible.slice().sort((a,b)=>b.net-a.net)[0]:null;
-        const partners=L=>(L.players||[]).filter(n=>String(n).toLowerCase().trim()!==String(ctx.name||'').toLowerCase().trim()).map(esc).join(' · ');
-        const row=(lab,L)=>L?`<tr><td class="l nm">${lab}</td><td class="l dim">${partners(L)}</td><td>${L.poss}</td><td>${F1(L.off_rtg)}</td><td>${F1(L.def_rtg)}</td><td class="${toneC(L.net)}">${sgn(L.net)}</td><td>${F1(L.efg)}%</td></tr>`:'';
-        const sameBest=best&&most&&best===most;
-        lineupHtml=secH('Lineup fit — who he plays best with','2025-26 · '+mine.length+' five-man groups he appeared in')
-          +`<div class="sheet-wrap"><table class="sheet dense"><thead><tr><th class="l">Lineup</th><th class="l">With</th><th>Poss</th><th>Off</th><th>Def</th><th>Net</th><th>eFG%</th></tr></thead><tbody>${row('Most used',most)}${(!sameBest&&best)?row('Best (80+ poss)',best):''}</tbody></table></div>`
-          +`<div class="rc-read">${best?(sameBest?`His most-used group was also his best — <b>${sgn(best.net)}</b> per 100 over ${best.poss} possessions.`:`His best group ran <b>${sgn(best.net)}</b> per 100 (${best.poss} poss) vs <b>${sgn(most.net)}</b> for the one he played most — the partners matter.`):`No group with him reached 80 possessions, so lineup reads are thin.`}</div>`;
-      }
+    const mine=IMP.groups;
+    if(mine.length){
+      const most=mine.slice().sort((a,b)=>b.poss-a.poss)[0];
+      const eligible=mine.filter(L=>L.poss>=80), best=eligible.length?eligible.slice().sort((a,b)=>b.net-a.net)[0]:null;
+      const partners=L=>L.mates.map(esc).join(' · ');
+      const row=(lab,L)=>L?`<tr><td class="l nm">${lab}</td><td class="l dim">${partners(L)}</td><td>${L.poss}</td><td>${F1(L.off_rtg)}</td><td>${F1(L.def_rtg)}</td><td class="${toneC(L.net)}">${sgn(L.net)}</td><td>${F1(L.efg)}%</td></tr>`:'';
+      const sameBest=best&&most&&best===most;
+      lineupHtml=secH('Lineup fit — who he plays best with','2025-26 · '+mine.length+' five-man group'+(mine.length===1?'':'s')+' with '+MIN_GROUP+'+ possessions')
+        +`<div class="sheet-wrap"><table class="sheet dense"><thead><tr><th class="l">Lineup</th><th class="l">With</th><th>Poss</th><th>Off</th><th>Def</th><th>Net</th><th>eFG%</th></tr></thead><tbody>${row('Most used',most)}${(!sameBest&&best)?row('Best (80+ poss)',best):''}</tbody></table></div>`
+        +`<div class="rc-read">${best?(sameBest?`His most-used group was also his best — <b>${sgn(best.net)}</b> per 100 over ${best.poss} possessions.`:`His best group ran <b>${sgn(best.net)}</b> per 100 (${best.poss} poss) vs <b>${sgn(most.net)}</b> for the one he played most — the partners matter.`):`No group with him reached 80 possessions, so lineup reads are thin.`}</div>`;
     }
 
     // ── DEVELOPMENT path ──

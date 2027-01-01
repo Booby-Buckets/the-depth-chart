@@ -6160,7 +6160,7 @@ function renderImpactPanel(){
 // ── REAL ON/OFF IMPACT in the Customize tab ───────────────────────────────
 // The Team Impact grid above is projection-driven (what this rotation SHOULD do).
 // This block layers in the REAL, measured on/off swing for each rotation player
-// from last season's play-by-play (player_onoff.json) — who actually moved the
+// from last season's play-by-play (the On/Off tab's season file) — who actually moved the
 // team's net rating when they were on the floor. Same impact-bar language as the
 // On/Off tab + onoff.html.
 function renderCzOnoffPanel(){
@@ -6206,7 +6206,9 @@ function fillCzOnoff(){
       <div style="border-bottom:1px solid var(--border);">${rowsH}</div>`;
   };
   if(_onoffData){ draw(); return; }
-  fetch('scripts/data/player_onoff.json').then(r=>r.ok?r.json():{}).then(j=>{ _onoffData=j||{}; draw(); }).catch(()=>{ host.innerHTML=''; });
+  TDC_ONOFF.api(2026).then(A=>{ if(!A){ host.innerHTML=''; return; }
+    _onoffData={2026:A.S.players.filter(p=>p.on&&p.off&&p.on.net!=null&&p.off.net!=null).map(p=>({team:p.team,espn_id:p.id,name:p.name,on_poss:p.on.poss,off_poss:p.off.poss,onoff_net:p.on.net-p.off.net}))};
+    draw(); }).catch(()=>{ host.innerHTML=''; });
 }
 
 // ── WEAKNESS SCOUT ────────────────────────────────────────
@@ -6572,8 +6574,8 @@ async function _sqShotChart(tid, y){
 function _sqWire(){ var s=document.getElementById('sqSeason'); if(s) s.onchange=function(){ renderShotQuality(+this.value); }; }
 function _esc(t){ return String(t==null?'':t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 
-// ── On/Off (WOWY) — reads scripts/data/player_onoff.json (game-level lineup on/off) ──
-let _onoffData=null;
+// ── On/Off (WOWY) ──
+let _onoffData=null;   // Real On/Off Impact rows (fillCzOnoff)
 // The On/Off tab is the On/Off Lab (tdc-onofflab.js, same as onoff-lab.html) locked to this team: pick players,
 // ask a question (together / one at a time / without / best lineups / best players), filter by opponent, venue,
 // game state, half and games, every number ranked vs D-I. Opens on Best players (the whole roster by swing).
