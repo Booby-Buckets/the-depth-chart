@@ -604,7 +604,10 @@ def rates(o, d, secs, lg=None):
 def add(dst, src):
     for f in F: dst[f] += src[f]
 
-MATCH_V = 3   # bump when build_onoff.match_our_game changes (2: exact-score fallback for abbreviations, Nov 18 2026; 3: school_names.NCAA_NAME, Dec 28 2026)
+MATCH_V = 4   # bump when build_onoff.scoreboard / match_our_game / match_day changes (2: exact-score fallback for abbreviations, Nov 18 2026; 3: school_names.NCAA_NAME, Dec 28 2026; 4: wrong-year scoreboards, games filed a day late, scores a point or two apart, Dec 31 2026)
+# matched, but not to be counted. 6505612 = Grambling - Centenary, Dec 30 2025: the only 2025-26 game against a school outside
+# Division I that has both box scores. Alone it made Centenary a 366th team and moved Grambling from 235th to 202nd
+LEAVE_OUT = {"6505612"}
 
 def refresh_games(season, verbose=False):
     """nid -> our game, by day. Scoreboards are the slow, rate-limited part, so the map is cached — but a season in
@@ -629,19 +632,31 @@ def refresh_games(season, verbose=False):
     # list and never got the games of the schools the NCAA feed abbreviates
     start = (through - timedelta(days=2)) if through else days[0]
     todo = [d for d in days if start <= d <= today]
-    before = len(gmap)
+    before = len(gmap); silent = []
+    ours = {}
+    def our_day(x):
+        if x not in ours: ours[x] = B.our_games_on(x) or []
+        return ours[x]
+    holder = {og["id"]: nid for nid, og in gmap.items()}
     for d in todo:
         sb = B.scoreboard(d)
-        if not sb: continue
-        our = B.our_games_on(d)
-        for ncaa in sb or []:
-            og = B.match_our_game(our or [], ncaa)
-            if og: gmap[ncaa["nid"]] = og
+        if not sb:
+            if our_day(d): silent.append(d.isoformat())
+            continue
+        for ncaa, og in B.match_day(sb, our_day(d), our_day(d - timedelta(days=1)), holder):
+            nid, was = ncaa["nid"], gmap.get(ncaa["nid"])
+            if was and was["id"] != og["id"]: holder.pop(was["id"], None)
+            # one NCAA game per game of ours: the newest scan wins, so a wrong pair saved by an older matcher goes away
+            old = holder.get(og["id"])
+            if old and old != nid: gmap.pop(old, None)
+            gmap[nid] = og; holder[og["id"]] = nid
         time.sleep(0.05)
         if verbose: print(d, len(gmap), flush=True)
+    for nid in LEAVE_OUT: gmap.pop(nid, None)
     os.makedirs(CACHE, exist_ok=True); json.dump(gmap, open(games_fp, "w"))
     if todo: json.dump({"through": min(today, days[-1]).isoformat(), "v": MATCH_V}, open(mark_fp, "w"))
     print(f"season {season}: scanned {len(todo)} days, {len(gmap) - before} new games", flush=True)
+    if silent: print(f"  no scoreboard answer, though we have games: {', '.join(silent)}", flush=True)
     return gmap
 
 def run(season, limit=0, verbose=False, source="ncaa"):

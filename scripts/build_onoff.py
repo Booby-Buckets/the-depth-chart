@@ -71,16 +71,27 @@ def norm(s):
 def sb_get(path):
     return http(SB + "/rest/v1/" + path, headers=HDR) or []
 
+def _on_day(j, d):
+    """the scoreboard's games that really are from day d. For Dec 30 and 31, 2025 the direct address answers with games of
+    Dec 29 and 30, 2024, so the proxy (which has the right ones) was never asked: 79 D-I games were missing from 2025-26
+    On/Off, WOWY and Stat Line Shift, and one 2024 game was matched to a 2025 one with the same score (found Dec 31 2026)"""
+    out = []
+    for g in (j or {}).get("games", []):
+        m = re.match(r'(\d\d)[-/](\d\d)[-/](\d{4})$', (g.get("game") or {}).get("startDate") or "")
+        if m and abs((date(int(m.group(3)), int(m.group(1)), int(m.group(2))) - d).days) > 1: continue
+        out.append(g)
+    return out
+
 # ── scoreboard for a day -> [{nid, home, away}] ─────────────────────────
 def scoreboard(d):
     # data.ncaa.com's direct casablanca path 404s for the 2025-26 season; the
     # henrygd proxy serves that season (and matches casablanca for older ones),
     # so fall back to it whenever the direct path yields nothing.
-    j = http(NCAA_SB % (d.year, d.month, d.day))
-    if not (j or {}).get("games"):
-        j = http(PROXY + "/scoreboard/basketball-men/d1/%d/%02d/%02d" % (d.year, d.month, d.day))
+    games = _on_day(http(NCAA_SB % (d.year, d.month, d.day)), d)
+    if not games:
+        games = _on_day(http(PROXY + "/scoreboard/basketball-men/d1/%d/%02d/%02d" % (d.year, d.month, d.day)), d)
     out = []
-    for g in (j or {}).get("games", []):
+    for g in games:
         game = g.get("game", {})
         url = game.get("url", "")   # /game/{nid}
         m = re.search(r'/game/(\d+)', url)
@@ -102,7 +113,9 @@ def scoreboard(d):
                     "home": h.get("short") or h.get("full") or "",
                     "away": a.get("short") or a.get("full") or "",
                     "home_alt": alts(h), "away_alt": alts(a),
-                    "hs": sc(hg), "as": sc(ag)})
+                    "hs": sc(hg), "as": sc(ag),
+                    # the feed never closes a few games (McNeese - UTRGV, Feb 23 2026, still reads "2nd half, 0:06"): two days on they are over
+                    "over": game.get("gameState") == "final" or (date.today() - d).days >= 2})
     return out
 
 def _tov(a, b): return len(set(norm(a).split()) & set(norm(b).split()))
@@ -137,6 +150,36 @@ def match_our_game(our_games, ncaa):
         for H, A, hs, as_ in ((g["home"], g["away"], g.get("home_score"), g.get("away_score")), (g["away"], g["home"], g.get("away_score"), g.get("home_score"))):
             if hs == nhs and as_ == nas and max(_tov_best(nha, H), _tov_best(naa, A)) >= 1: hits.append(g); break
     return hits[0] if len(hits) == 1 else None
+
+def _our_score(g, ncaa):
+    """our score of g in the feed's home/away order, once per order in which both team names share a word"""
+    nha = ncaa_names(*(ncaa.get("home_alt") or [ncaa["home"]])); naa = ncaa_names(*(ncaa.get("away_alt") or [ncaa["away"]]))
+    hs, as_ = g.get("home_score") or 0, g.get("away_score") or 0
+    for H, A, h, a in ((g["home"], g["away"], hs, as_), (g["away"], g["home"], as_, hs)):
+        if _tov_best(nha, H) >= 1 and _tov_best(naa, A) >= 1: yield h, a
+
+def match_day(sb, ours, before, holder):
+    """One scoreboard day -> [(NCAA game, our game)]. ours / before = our games that day and the day before; holder = our
+    game id -> the NCAA id it already has. Finished games match_our_game can't place get two more tries, only against
+    games of ours nobody holds, only when both team names fit, and only when exactly one game does (Dec 31 2026):
+      1. the day before, exact score: the feed files some late games a day after we do (every Hawai'i home game)
+      2. the same day, each side within 3 points and the same winner: the two feeds disagree on a few final scores. A game
+         whose score fits the other way round (FIU - Missouri State, Mar 10 2026, where the feed has each team's players
+         under the other's name) stays out"""
+    out, left, used = [], [], set()
+    for n in sb:
+        og = match_our_game(ours, n)
+        if og: out.append((n, og)); used.add(og["id"])
+        else: left.append(n)
+    for n in left:
+        hs, as_ = n["hs"], n["as"]
+        if not n["over"] or hs is None or as_ is None or not (hs or as_): continue
+        free = lambda games: [g for g in games if g["id"] not in used and holder.get(g["id"], n["nid"]) == n["nid"]]
+        hits = [g for g in free(before) if any(s == (hs, as_) for s in _our_score(g, n))]
+        if not hits:
+            hits = [g for g in free(ours) if any(abs(h - hs) <= 3 and abs(a - as_) <= 3 and (h > a) == (hs > as_) for h, a in _our_score(g, n))]
+        if len(hits) == 1: out.append((n, hits[0])); used.add(hits[0]["id"])
+    return out
 
 # ── reconstruct one game -> per-espn on-court tallies + team totals ──────
 def process_game(nid, og):
@@ -300,16 +343,14 @@ def run(season, limit=0, verbose=False):
     # aggregate per espn_id: on/off across matched games
     agg = defaultdict(lambda: {"team":None,"name":None,"onF":0,"onA":0,"onP":0.0,"onDP":0.0,
                                "tF":0,"tA":0,"tP":0.0,"games":0})   # tF/tA/tP = team totals for off-court calc
-    matched=0; processed=0; failed=defaultdict(int)
+    matched=0; processed=0; failed=defaultdict(int); before=[]; holder={}
     for d in season_dates(season):
         sb = scoreboard(d)
-        if not sb: continue
-        our = our_games_on(d)
-        if not our: continue
-        our_by = our
-        for ncaa in sb:
-            og = match_our_game(our_by, ncaa)
-            if not og: failed["no-game-match"]+=1; continue
+        our = our_games_on(d); prev, before = before, our
+        pairs = match_day(sb, our, prev, holder)
+        failed["no-game-match"] += len(sb) - len(pairs)
+        for ncaa, og in pairs:
+            holder[og["id"]] = ncaa["nid"]
             matched+=1
             res, why = process_game(ncaa["nid"], og)
             if res is None: failed[why]+=1; continue
