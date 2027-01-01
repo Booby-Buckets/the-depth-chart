@@ -535,15 +535,19 @@ def process_cbbd_game(plays, gid):
     names = {str(b["espn_id"]): b["player"] for b in box if b.get("espn_id") is not None}
     return {"stints": stints, "teamH": box_home, "teamA": box_away, "names": names, "bad": bad, "gid": str(gid)}, "ok"
 
+def game_dates(season):
+    """{game id: date} for the season"""
+    out, off = {}, 0
+    while True:   # PostgREST caps a response at 1,000 rows: page (stable order) or only the first week comes back
+        rows = B.sb_get(f"games?select=id,date&season_year=eq.{season}&order=id&limit=1000&offset={off}")
+        for r in rows: out[str(r["id"])] = r["date"]
+        off += 1000
+        if len(rows) < 1000: return out
+
 def cbbd_games(season):
     """→ [(gid, plays)] for the season from the CBBD day files (pulls missing days with CBBD_KEY)"""
     key = (os.environ.get("CBBD_KEY") or "").strip()
-    days, off = set(), 0
-    while True:   # PostgREST caps a response at 1,000 rows: page (stable order) or only the first week comes back
-        rows = B.sb_get(f"games?select=id,date&season_year=eq.{season}&order=id&limit=1000&offset={off}")
-        days |= {r["date"] for r in rows}; off += 1000
-        if len(rows) < 1000: break
-    days = sorted(days)
+    days = sorted(set(game_dates(season).values()))
     print(f"  {len(days)} game days", flush=True)
     # merge across days: a late game's plays straddle two UTC day files, which made it two half-games
     g = defaultdict(dict)
@@ -659,22 +663,32 @@ def refresh_games(season, verbose=False):
     if silent: print(f"  no scoreboard answer, though we have games: {', '.join(silent)}", flush=True)
     return gmap
 
-def fill_ncaa(work, gmap):
-    """CBBD work list → the same list, where a game CBBD doesn't have, or whose on-floor lists can't be followed, is read from
-    the NCAA play-by-play instead. 2024-25 needs both (Jan 1 2027): about half of CBBD's games from Feb 12 2025 on are
-    unusable, and until then half of the NCAA's name only four men per lineup change. CBBD stays first, so no game it can read
-    changes. → (work, filled): filled collects (game id, why CBBD had none) as the games are processed"""
-    by = {str(og["id"]): (nid, og) for nid, og in gmap.items()}; filled = []
-    def game(gid, first=None):
-        res, why = first() if first else (None, "not-in-cbbd")
-        if res is None and gid in by and len({b["team"] for b in box_rows(gid) or [] if b.get("team")}) == 2:
-            r, w = process_game(*by[gid])
-            if r is not None: filled.append((gid, why)); return r, w
-            why += " / ncaa " + w
-        return res, why
-    have = {str(gid) for gid, _ in work}
-    out = [(gid, (lambda gid=str(gid), fn=fn: game(gid, fn))) for gid, fn in work]
-    return out + [(gid, (lambda gid=gid: game(gid))) for gid in by if gid not in have], filled
+# from this date on the NCAA play-by-play is read first. CBBD's on-floor lists go bad on Feb 12 2025: half its games can't be
+# followed, in the rest 8% of players are 4+ minutes off the box score (NCAA: none), and which games pass changes from one
+# download to the next (checked Jan 1 2027)
+NCAA_FIRST = {2025: "2025-02-12"}
+
+def both_sources(work, gmap, dates, since=None):
+    """CBBD work list → every game once, from CBBD or the NCAA play-by-play, whichever can be followed. CBBD goes first (until
+    Feb 2025 half of the NCAA's 2024-25 games name only four men per lineup change), the NCAA from `since` on.
+    → (work, used): used counts games by source as they are processed"""
+    by = {str(og["id"]): (nid, og) for nid, og in gmap.items()}; used = defaultdict(int)
+    def ncaa(gid):
+        if gid not in by: return None, "no-ncaa-match"
+        if len({b["team"] for b in box_rows(gid) or [] if b.get("team")}) < 2: return None, "box-teams<2"   # before its plays are fetched
+        return process_game(*by[gid])
+    def game(gid, cbbd):
+        tries = [("cbbd", cbbd), ("ncaa", lambda: ncaa(gid))]
+        if since and dates.get(gid, "") >= since: tries.reverse()
+        whys = []
+        for src, fn in tries:
+            res, why = fn()
+            if res is not None: used[src] += 1; return res, why
+            whys.append(f"{src} {why}")
+        return None, " / ".join(whys)
+    fns = {str(gid): fn for gid, fn in work}
+    for gid in by: fns.setdefault(gid, lambda: (None, "no-game"))
+    return [(gid, (lambda gid=gid, fn=fn: game(gid, fn))) for gid, fn in fns.items()], used
 
 def run(season, limit=0, verbose=False, source="ncaa"):
     if source in ("cbbd", "both"):
@@ -682,11 +696,9 @@ def run(season, limit=0, verbose=False, source="ncaa"):
         print(f"season {season}: {len(games)} CBBD games", flush=True)
         work = [(gid, (lambda gid=gid, pl=pl: process_cbbd_game(pl, gid))) for gid, pl in games]
         if source == "cbbd": return aggregate(season, work, limit, verbose)
-        work, filled = fill_ncaa(work, refresh_games(season, verbose))
+        work, used = both_sources(work, refresh_games(season, verbose), game_dates(season), NCAA_FIRST.get(season))
         aggregate(season, work, limit, verbose)
-        why = defaultdict(int)
-        for _, w in filled: why[w] += 1
-        print(f"filled from the NCAA play-by-play: {len(filled)} games {dict(why)}", flush=True)
+        print(f"games by source: {dict(used)}", flush=True)
         return
     gmap = refresh_games(season, verbose)
     print(f"season {season}: {len(gmap)} matched games", flush=True)
@@ -879,7 +891,7 @@ if __name__ == "__main__":
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--verbose", action="store_true")
     ap.add_argument("--games-only", action="store_true", help="only refresh the season's game list (wowy_cache/games_<season>.json)")
-    ap.add_argument("--source", default="ncaa", choices=["ncaa", "cbbd", "both"], help="cbbd = CollegeBasketballData on-floor plays (2023-24); needs CBBD_KEY to pull. both = cbbd, with the games it can't give from ncaa (2024-25)")
+    ap.add_argument("--source", default="ncaa", choices=["ncaa", "cbbd", "both"], help="cbbd = CollegeBasketballData on-floor plays (2023-24); needs CBBD_KEY to pull. both = the two together (2024-25)")
     a = ap.parse_args()
     if a.games_only: refresh_games(a.season, a.verbose)
     else: run(a.season, a.limit, a.verbose, a.source)
